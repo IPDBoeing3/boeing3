@@ -1,0 +1,35 @@
+# boeing3 Python dependencies 
+#
+# Every line must be `name==version`. verify.py fails the image build if a
+# line is unpinned, if an installed version differs, or if a package the team
+# relies on is missing.
+#
+# After changing this file, rebuild and regenerate the lock (see
+# README.docker.md, "Adding or upgrading a Python package").
+
+# --- MAVLink / ground control ------------------------------------------------
+pymavlink==2.4.42
+MAVProxy==1.8.71
+pyserial==3.5
+# MAVProxy's --map window imports cv2. Headless build: no Qt, so it cannot
+# clash with wx. Newer OpenCV releases need numpy 2 and conflict with the
+# numpy pin below.
+opencv-python-headless==4.11.0.86
+
+# --- ArduPilot tooling (needed to rebuild SITL inside the container) ----------
+# empy must stay on 3.3.x: empy 4 breaks ArduPilot's code generators.
+empy==3.3.4
+pexpect==4.9.0
+future==1.0.0
+
+# --- Analysis / plotting ------------------------------------------------------
+numpy==1.26.4
+pandas==2.2.2
+matplotlib==3.8.4
+
+# --- Run-data API and database (tasks 2.1.4, 2.1.6) ---------------------------
+Flask==3.1.3
+psycopg[binary]==3.3.6
+
+# --- Tests (tasks 1.5.4, 2.1.6) ------------------------------------------------
+pytest==9.1.1
