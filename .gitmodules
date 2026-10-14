@@ -1,0 +1,3 @@
+[submodule "uavlnq"]
+	path = uavlnq
+	url = https://github.com/thulasiramanmt/UAVLnQ.git
