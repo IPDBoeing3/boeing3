@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Sprint 2 network: shows who hears whom and checks the pass rules (ground control hears every drone, every drone pair talks)."""
+import argparse
+import json
+import os
+import sys
+import time
+
+STATUS_DIR = os.environ.get("STATUS_DIR", "/data/network")
+LOST_AFTER = float(os.environ.get("LOST_AFTER", "5"))
+
+
+def load(name):
+    try:
+        with open(os.path.join(STATUS_DIR, name + ".json")) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def fresh(doc, now):
+    """A node whose status file stopped updating is treated as down."""
+    return doc is not None and now - doc.get("updated", 0) <= LOST_AFTER
+
+
+def heard(entry, now):
+    return bool(entry) and entry.get("last_seen") is not None and now - entry["last_seen"] <= LOST_AFTER
+
+
+def snapshot(ids):
+    now = time.time()
+    gcs = load("gcs")
+    gcs_ok = fresh(gcs, now)
+    gcs_hears = {i: gcs_ok and heard(gcs["drones"].get(str(i)), now) for i in ids}
+    peer = {}
+    for i in ids:
+        doc = load(f"drone{i}")
+        alive = fresh(doc, now)
+        for j in ids:
+            if i != j:
+                peer[(i, j)] = alive and heard(doc["peers"].get(str(j)), now)
+    return gcs_ok, gcs_hears, peer
+
+
+def table(ids, gcs_ok, gcs_hears, peer):
+    mark = lambda ok: "yes" if ok else "NO"
+    head = ["", "GCS hears it"] + [f"hears drone{j}" for j in ids]
+    rows = [head]
+    for i in ids:
+        rows.append([f"drone{i}", mark(gcs_hears[i])] + ["-" if i == j else mark(peer[(i, j)]) for j in ids])
+    widths = [max(len(r[c]) for r in rows) for c in range(len(head))]
+    lines = ["  ".join(cell.ljust(w) for cell, w in zip(r, widths)) for r in rows]
+    if not gcs_ok:
+        lines.insert(0, "ground control is not running (no fresh gcs.json)")
+    return "\n".join(lines)
+
+
+def evaluate(expect, lost, check, gcs_ok, gcs_hears, peer):
+    problems = []
+    if check in ("gcs", "all"):
+        if not gcs_ok:
+            problems.append("ground control is not running")
+        problems += [f"ground control does not hear drone{i}" for i in expect if not gcs_hears[i]]
+        problems += [f"ground control still hears drone{i}" for i in lost if gcs_hears[i]]
+    if check in ("peers", "all"):
+        problems += [f"drone{a} does not hear drone{b}" for a in expect for b in expect if a != b and not peer[(a, b)]]
+        problems += [f"drone{a} still hears drone{b}" for a in expect for b in lost if peer[(a, b)]]
+    return problems
+
+
+def ids_arg(text):
+    return sorted({int(x) for x in text.split(",") if x.strip()})
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--expect", type=ids_arg, default=None, help="drones that must be heard, e.g. 1,2,3")
+    ap.add_argument("--lost", type=ids_arg, default=[], help="drones that must NOT be heard, e.g. 3")
+    ap.add_argument("--check", choices=["gcs", "peers", "all"], default="all")
+    ap.add_argument("--wait", type=float, default=0, help="keep checking for up to this many seconds")
+    args = ap.parse_args()
+
+    expect = args.expect
+    if expect is None:
+        gcs = load("gcs") or {"drones": {}}
+        expect = sorted(int(k) for k in gcs["drones"]) or [1, 2, 3]
+    ids = sorted(set(expect) | set(args.lost))
+
+    deadline = time.time() + args.wait
+    while True:
+        snap = snapshot(ids)
+        problems = evaluate(expect, args.lost, args.check, *snap)
+        if not problems or time.time() >= deadline:
+            break
+        time.sleep(2)
+
+    print(table(ids, *snap))
+    if problems:
+        print("FAIL: " + "; ".join(problems))
+        return 1
+    print("PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
