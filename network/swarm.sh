@@ -8,7 +8,7 @@
 #   bash network/swarm.sh link-off N   cut drone N's network link (100% packet loss)
 #   bash network/swarm.sh link-on N    restore drone N's link
 #   bash network/swarm.sh ping         every device pings every other device
-#   bash network/swarm.sh capture [S]  record S seconds of traffic with tshark (default 20)
+#   bash network/swarm.sh capture [S]  record S seconds of traffic with tcpdump (default 20)
 #   bash network/swarm.sh check        run every Sprint 2 network test and print PASS/FAIL
 #   bash network/swarm.sh logs [NAME]  follow the logs of one service (gcs, drone1, ...)
 #   bash network/swarm.sh down         stop everything

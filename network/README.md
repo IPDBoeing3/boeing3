@@ -42,7 +42,7 @@ Each drone container runs two programs:
 | `swarm_link.py` | Drone-to-drone messages over UDP 15000. |
 | `gcs_monitor.py` | Ground control: records which drones it hears. |
 | `status.py` | Prints who hears whom and checks the pass rules. |
-| `capture.sh` | Records the network with tshark and lists which devices were heard. |
+| `capture.sh` | Records the network with tcpdump and lists which devices were heard. |
 | `swarm.sh` | One command for everything below. |
 
 Every program writes its view to `/data/network/<name>.json` in the shared `boeing3_runs` volume.
