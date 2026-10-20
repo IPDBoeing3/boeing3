@@ -100,6 +100,10 @@ All three drones appear in QGroundControl, because each drone sends to the lapto
 
 From a Codespace there is no laptop to reach, so the drones simply skip this. Nothing errors.
 
+## Troubleshooting
+
+**Nobody hears anybody, and `bash network/swarm.sh ping` shows NOT reachable (in a Codespace).** Codespaces run an older firewall (`iptables-legacy`) that blocks traffic between containers. `swarm.sh up` and `swarm.sh add` now add an allow rule for `boeing3_net` automatically. If you started the containers some other way, run `bash network/swarm.sh up` once to fix it.
+
 ## Not in this sprint
 
 - **The ns-3 mesh (backlog 2.2).** Drones would talk through the ns-3 simulated Wi-Fi instead of directly.

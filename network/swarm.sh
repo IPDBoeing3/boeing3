@@ -39,11 +39,27 @@ running_ids() {
 
 status() { "${DC[@]}" exec -T gcs python3 /opt/network/status.py "$@"; }
 
+# Codespaces also run an older firewall (iptables-legacy) that drops traffic between containers, so allow boeing3_net through it; Docker Desktop has no such firewall and skips this.
+allow_bridge_traffic() {
+    command -v iptables-legacy > /dev/null 2>&1 || return 0
+    sudo -n true 2> /dev/null || return 0
+    local br
+    br="br-$(docker network inspect boeing3_net -f '{{.Id}}' 2> /dev/null | cut -c1-12)"
+    [[ "$br" != "br-" ]] || return 0
+    sudo iptables-legacy -C FORWARD -i "$br" -o "$br" -j ACCEPT 2> /dev/null \
+        || sudo iptables-legacy -I FORWARD -i "$br" -o "$br" -j ACCEPT
+    if sudo iptables -L DOCKER-USER -n > /dev/null 2>&1; then
+        sudo iptables -C DOCKER-USER -i "$br" -o "$br" -j ACCEPT 2> /dev/null \
+            || sudo iptables -I DOCKER-USER -i "$br" -o "$br" -j ACCEPT
+    fi
+}
+
 cmd_up() {
     local n="${1:-3}" services=(gcs) i
     need_id "$n"
     for ((i = 1; i <= n; i++)); do services+=("drone$i"); done
     "${DC[@]}" up -d "${services[@]}"
+    allow_bridge_traffic
     echo "Started ${services[*]}. Drones need about 30 seconds to start talking; then run: bash network/swarm.sh status"
 }
 
@@ -130,7 +146,7 @@ cmd_check() {
 case "${1:-}" in
     up)        cmd_up "${2:-3}" ;;
     status)    up_ids="$(running_ids)"; status --expect "${up_ids:-1,2,3}" ;;
-    add)       need_id "${2:-}"; "${DC[@]}" up -d "drone$2" ;;
+    add)       need_id "${2:-}"; "${DC[@]}" up -d "drone$2"; allow_bridge_traffic ;;
     remove)    need_id "${2:-}"; "${DC[@]}" stop "drone$2" && "${DC[@]}" rm -f "drone$2" ;;
     link-off)  link "${2:-}" off ;;
     link-on)   link "${2:-}" on ;;
