@@ -48,6 +48,22 @@ services:
       swarmnet:
         ipv4_address: 172.28.0.13
 
+  drone4:
+    <<: *drone
+    hostname: drone4
+    environment: { SYSID: "4", NODE_IP: "172.28.0.14", HOME_LOCATION: "37.22960,-80.41345,634,0" }
+    networks:
+      swarmnet:
+        ipv4_address: 172.28.0.14
+
+  drone5:
+    <<: *drone
+    hostname: drone5
+    environment: { SYSID: "5", NODE_IP: "172.28.0.15", HOME_LOCATION: "37.22960,-80.41330,634,0" }
+    networks:
+      swarmnet:
+        ipv4_address: 172.28.0.15
+
   capture:
     image: ${BOEING3_BASE_IMAGE:-boeing3-base:local}
     profiles: ["capture"]
