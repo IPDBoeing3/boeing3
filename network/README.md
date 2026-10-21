@@ -22,17 +22,34 @@ Ground control and a swarm of simulated drones, each in its own container on the
 |---|---|---|---|
 | Ground control | `boeing3-gcs-1` | 172.28.0.10 | 255 (listens on UDP 14550) |
 | Drone N (1 to 20) | `boeing3-droneN` | 172.28.0.(10+N), e.g. drone1 = .11, drone6 = .16 | N |
+| The air (radio) | `boeing3-air` | 172.28.0.100 | - (UAVLnQ's ns-3 Wi-Fi mesh) |
 
 Drone 1 is always the leader. `swarm.sh` creates each drone's container itself and works out its address, system ID and start point (a row, about 13 m apart) from its number, so the swarm can be any size without editing any files.
 
 Ports, the same in every drone:
 - **UDP 14550:** the drone sends to ground control here.
-- **UDP 15000:** drones broadcast to each other here, to 172.28.0.255, so every drone hears every other drone with no list of who is in the swarm.
+- **UDP 15000:** the swarm radio. With the ns-3 radio, each drone sends here to the air container, and the air passes each message on to whichever drones the simulated Wi-Fi reached. With the direct radio, drones broadcast to 172.28.0.255 instead.
 - **UDP 14550 on the laptop:** each drone also sends a copy to QGroundControl, if one is running.
 
 Each drone container runs two programs:
 - **ArduCopter (the simulator).** It sends telemetry to ground control. It also sends a copy to the swarm agent in the same container, and another to QGroundControl on the laptop if the laptop can be reached.
 - **`swarm_link.py` (the swarm agent).** It's the drone's companion computer: it broadcasts the drone's position and flies the mission.
+
+## The radio: UAVLnQ's ns-3 Wi-Fi mesh
+
+The drones don't talk to each other directly. Every message goes through **the air**: a container built from the UAVLnQ image that runs `uavlnq/scratch/swarm-air`. That's UAVLnQ's own ns-3 Wi-Fi mesh, adapted to carry the swarm's messages.
+
+```
+drone1 ──UDP 15000──►  air (172.28.0.100)                         ──► drone2
+                       ns-3: node 1 broadcasts over 802.11a Wi-Fi ──► drone3
+                       (log-distance loss, about 90 m of range)   ✗   drone6, too far away
+```
+
+- **Every drone has an ns-3 node,** placed at the drone's true position five times a second, so distance weakens the signal. Removed drones move out of range.
+- **A message reaches a drone only if that drone's ns-3 node receives it over the simulated Wi-Fi.** When the radio loses a message, the follower doesn't get it. This fixes UAVLnQ finding F6.
+- **`swarm.sh` uses the ns-3 radio automatically** when the UAVLnQ image (`boeing3-uavlnq:local`) is built. Without it, the drones talk directly over the Docker network. To force one: `RADIO=direct bash network/swarm.sh up` or `RADIO=ns3 …`.
+- **The air writes its counts to `/data/network/air.json`:** messages each drone sent into the air and received from it.
+- **Telemetry to ground control** still goes straight over the Docker network. Putting ground control in the mesh is UAVLnQ finding F5, which is still to do.
 
 ## Files
 
@@ -117,7 +134,7 @@ To add a mission, add an entry to `missions.json`. Patterns:
 Each follower runs ArduPilot's own **Follow** mode, which steers the drone to a spot relative to the leader. What changes between missions is how the follower knows where the leader is:
 
 ```
-radio  :  leader ──(broadcast GPS, UDP 15000)──► follower's companion computer ──► autopilot (Follow)
+radio  :  leader ──(GPS position, through the ns-3 air)──► follower's companion computer ──► autopilot (Follow)
 sensor :  leader (silent)    simulator's world ──► follower's onboard sensor ──► companion computer ──► autopilot (Follow)
 ```
 
@@ -126,7 +143,7 @@ sensor :  leader (silent)    simulator's world ──► follower's onboard sens
 - direction noise of 1°
 - nothing at all past 150 m
 
-The true positions come from `/data/world/`, the simulator's ground truth. Each drone writes its own position there from its flight model, and only the sensor model reads it. The swarm logic never sees the truth, and none of it travels over the network. So in a sensor mission, cutting a drone's radio (`link-off`) doesn't stop it following.
+The true positions come from `/data/world/`, the simulator's ground truth. Each drone writes its own position there from its flight model. Only the sensor model and ns-3 (to place its nodes) read it. The swarm logic never sees the truth, and none of it travels over the radio. So in a sensor mission, cutting a drone's radio (`link-off`) or jamming the ns-3 mesh doesn't stop it following.
 
 **Formation spots** fill a V row by row behind the leader. Drones 2 and 3 are 15 m back and 15 m out; 4 and 5 are 30 m back and 30 m out; and so on, alternating right and left. Each drone flies 5 m higher than the one before it, so no two share a height. The V keeps pointing north and slides along with the leader.
 
@@ -171,10 +188,9 @@ docker compose -f docker-compose.yml -f docker-compose.network.yml cp gcs:/data/
 
 **Nobody hears anybody, and `bash network/swarm.sh ping` shows NOT reachable (in a Codespace).** Codespaces run an older firewall (`iptables-legacy`) that blocks traffic between containers. `swarm.sh up` and `swarm.sh add` now add an allow rule for `boeing3_net` automatically. If you started the containers some other way, run `bash network/swarm.sh up` once to fix it.
 
-## Not in this sprint
+## Still to do
 
-- **The ns-3 mesh (backlog 2.2).** Drones would talk through the ns-3 simulated Wi-Fi instead of directly.
-- **Distance-based links (2.7).**
-- **Saving runs to the database (2.5).**
-
-The address plan and ports above stay the same when those are added.
+- **Attacks on the ns-3 mesh.** UAVLnQ's attacker (`scratch/3-Leader-Follower-Drone-Mesh-with-attacker`) becomes a node in the air: jamming, flooding and spoofing.
+- **Ground control in the mesh** (UAVLnQ finding F5).
+- **Drones joining or leaving mid-mission.** The code is in place, but it's not part of the baseline.
+- **Saving runs to the database** (backlog 2.5).
