@@ -12,7 +12,7 @@ from pymavlink.dialects.v20 import ardupilotmega as mavlink2
 SYSID = int(os.environ["SYSID"])
 NODE_IP = os.environ.get("NODE_IP", f"172.28.0.{10 + SYSID}")
 SUBNET_PREFIX = os.environ.get("SUBNET_PREFIX", "172.28.0.")
-PEER_IDS = [int(x) for x in os.environ.get("PEER_IDS", "1,2,3,4,5").split(",") if x.strip()]
+BROADCAST = os.environ.get("BROADCAST", SUBNET_PREFIX + "255")
 PEER_PORT = int(os.environ.get("PEER_PORT", "15000"))
 SITL_LINK = os.environ.get("SITL_LINK", "udpin:127.0.0.1:14560")
 STATUS_DIR = os.environ.get("STATUS_DIR", "/data/network")
@@ -26,18 +26,18 @@ AGENT_COMPONENT = 191  # MAV_COMP_ID_ONBOARD_COMPUTER, so our messages are not m
 GUIDED, RTL, FOLLOW = 4, 6, 23
 MODE_NAMES = {0: "STABILIZE", 3: "AUTO", 4: "GUIDED", 5: "LOITER", 6: "RTL", 9: "LAND", 17: "BRAKE", 23: "FOLLOW"}
 
-# Where each follower flies relative to the leader: metres forward, metres right, metres down (negative = above).
-# The V gets wider and higher as drones are added, so no two drones share a spot or a height.
-FORMATION = {
-    2: (-15.0, 15.0, -5.0),
-    3: (-15.0, -15.0, -10.0),
-    4: (-30.0, 30.0, -15.0),
-    5: (-30.0, -30.0, -20.0),
-}
 
 
-def peer_ip(peer_id):
-    return f"{SUBNET_PREFIX}{10 + peer_id}"
+def formation_spot(sysid):
+    """Where a follower flies relative to the leader: metres forward, metres right, metres down (negative = above).
+
+    Followers fill a V row by row: drones 2 and 3 are 15 m back, 4 and 5 are 30 m back, and so on,
+    alternating right and left. Each one also flies 5 m higher than the last, so no two share a height.
+    """
+    k = sysid - 1
+    row = (k + 1) // 2
+    side = 1 if k % 2 else -1
+    return (-15.0 * row, 15.0 * row * side, -5.0 * k)
 
 
 def position_of(msg):
@@ -71,13 +71,13 @@ def write_json(path, doc):
 
 class SwarmLink:
     def __init__(self):
-        self.peers = {
-            str(p): {"ip": peer_ip(p), "messages": 0, "last_seen": None, "position": None, "heading": None}
-            for p in PEER_IDS if p != SYSID
-        }
+        self.peers = {}  # filled in as other drones are heard, so drones can be added at any time
         self.sitl = mavutil.mavlink_connection(SITL_LINK, source_system=SYSID, source_component=AGENT_COMPONENT)
+        # Like a real radio, each drone broadcasts to the whole network and listens to everyone.
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.bind((NODE_IP, PEER_PORT))
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.sock.bind(("", PEER_PORT))
         self.sock.setblocking(False)
         self.encoder = mavlink2.MAVLink(None, srcSystem=SYSID, srcComponent=AGENT_COMPONENT)
         self.parser = mavlink2.MAVLink(None)
@@ -96,6 +96,7 @@ class SwarmLink:
         self.mission_id = None
         self.mission = None
         self.altitude = 20.0
+        self.turns = False
         self.flight = "IDLE"
         self.flight_note = ""
         self.state_since = time.time()
@@ -161,35 +162,35 @@ class SwarmLink:
         return bytes(data)
 
     def send_to_peers(self, packets):
-        for peer in self.peers.values():
-            for data in packets:
-                try:
-                    self.sock.sendto(data, (peer["ip"], PEER_PORT))
-                    self.sent += 1
-                except OSError:
-                    # Peers that are removed or cut off are normal here, so just count the failure.
-                    self.send_errors += 1
+        for data in packets:
+            try:
+                self.sock.sendto(data, (BROADCAST, PEER_PORT))
+                self.sent += 1
+            except OSError:
+                # A cut-off radio (link-off) makes sends fail; that is expected, so just count it.
+                self.send_errors += 1
 
     def receive_from_peers(self, now):
         while True:
             try:
-                data, _addr = self.sock.recvfrom(4096)
+                data, addr = self.sock.recvfrom(4096)
             except (BlockingIOError, OSError):
                 break
             for msg in self.parser.parse_buffer(data) or []:
                 if msg.get_type() == "BAD_DATA":
                     continue
                 src = msg.get_srcSystem()
-                peer = self.peers.get(str(src))
-                if peer is None:
-                    continue
+                if src == SYSID:
+                    continue  # our own broadcast coming back
+                peer = self.peers.setdefault(str(src), {"ip": addr[0], "messages": 0, "last_seen": None,
+                                                        "position": None, "heading": None})
                 peer["messages"] += 1
                 peer["last_seen"] = now
                 if msg.get_type() == "GLOBAL_POSITION_INT":
                     peer["position"] = position_of(msg)
                     peer["heading"] = None if msg.hdg == 65535 else msg.hdg / 100.0
                     # Followers pass the leader's position on to their autopilot; that is what Follow mode steers by.
-                    if src == LEADER_ID and SYSID in FORMATION:
+                    if src == LEADER_ID and SYSID != LEADER_ID:
                         self.sitl.write(msg.get_msgbuf())
 
     # ---------------------------------------------------------------- mission start / stop
@@ -225,6 +226,8 @@ class SwarmLink:
         if self.flight not in ("IDLE", "LANDED"):
             return
         self.altitude = float(params.get("altitude_m", 20))
+        # formation_turns: true = the V turns with the leader; false = the V keeps pointing north and slides along.
+        self.turns = bool(params.get("formation_turns", False))
         self.leader_was_high, self.leader_low_since, self.formation_error = False, None, None
         if self.csv:
             self.csv.close()
@@ -234,10 +237,8 @@ class SwarmLink:
                             "size": float(params.get("size_m", 100)), "laps": max(1, int(params.get("laps", 2))),
                             "speed": float(params.get("speed_ms", 5))}
             self.change("WAIT_GPS", f"leading '{name}'")
-        elif SYSID in FORMATION:
-            self.change("SETUP_FOLLOW", f"{'joining' if joining else 'following'} '{name}'")
         else:
-            self.change("IDLE", "no spot in the formation for this drone")
+            self.change("SETUP_FOLLOW", f"{'joining' if joining else 'following'} '{name}'")
 
     def go_home(self, why):
         if self.flight in ("IDLE", "LANDED"):
@@ -254,8 +255,8 @@ class SwarmLink:
         is_leader = SYSID == LEADER_ID
 
         if state == "SETUP_FOLLOW":
-            fwd, right, down = FORMATION[SYSID]
-            for name, value in (("FOLL_ENABLE", 1), ("FOLL_SYSID", LEADER_ID), ("FOLL_OFS_TYPE", 1),
+            fwd, right, down = formation_spot(SYSID)
+            for name, value in (("FOLL_ENABLE", 1), ("FOLL_SYSID", LEADER_ID), ("FOLL_OFS_TYPE", 1 if self.turns else 0),
                                 ("FOLL_OFS_X", fwd), ("FOLL_OFS_Y", right), ("FOLL_OFS_Z", down),
                                 ("FOLL_ALT_TYPE", 1), ("FOLL_YAW_BEHAVE", 2), ("FOLL_POS_P", 0.3)):
                 self.set_param(name, value)
@@ -316,7 +317,7 @@ class SwarmLink:
 
         elif state == "START_FOLLOW":
             if self.mode == FOLLOW:
-                fwd, right, _ = FORMATION[SYSID]
+                fwd, right, _ = formation_spot(SYSID)
                 self.change("FOLLOWING", f"spot {fwd:+.0f} m forward, {right:+.0f} m right of the leader")
                 return
             if self.leader_silent(now) > LEADER_LOST_RTL:
@@ -341,7 +342,7 @@ class SwarmLink:
 
     def takeoff_alt(self):
         # Followers climb straight to their formation height so they never cross the leader's level.
-        return self.altitude if SYSID == LEADER_ID else self.altitude - FORMATION[SYSID][2]
+        return self.altitude if SYSID == LEADER_ID else self.altitude - formation_spot(SYSID)[2]
 
     def build_route(self):
         lat0, lon0 = self.last_position_msg.lat / 1e7, self.last_position_msg.lon / 1e7
@@ -380,8 +381,8 @@ class SwarmLink:
         pos = self.last_position_msg
         if pos is None:
             return
-        fwd, right, _ = FORMATION[SYSID]
-        h = math.radians(heading or 0.0)
+        fwd, right, _ = formation_spot(SYSID)
+        h = math.radians(heading or 0.0) if self.turns else 0.0
         north = fwd * math.cos(h) - right * math.sin(h)
         east = fwd * math.sin(h) + right * math.cos(h)
         spot_lat, spot_lon = offset_latlon(lp["lat"], lp["lon"], north, east)
@@ -424,7 +425,7 @@ class SwarmLink:
 
     def run(self):
         os.makedirs(STATUS_DIR, exist_ok=True)
-        print(f"drone{SYSID}: swarm link on {NODE_IP}:{PEER_PORT}", flush=True)
+        print(f"drone{SYSID}: swarm link on {NODE_IP}, broadcasting to {BROADCAST}:{PEER_PORT}", flush=True)
         next_beat = next_write = next_print = next_check = 0.0
         while True:
             now = time.time()

@@ -5,6 +5,7 @@
     "size_m": 100,
     "laps": 2,
     "altitude_m": 20,
-    "speed_ms": 5
+    "speed_ms": 5,
+    "formation_turns": false
   }
 }
