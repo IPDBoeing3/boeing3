@@ -1,68 +1,18 @@
-x-node: &node
-  image: ${BOEING3_BASE_IMAGE:-boeing3-base:local}
-  profiles: ["network"]
-  cap_add: [NET_ADMIN, NET_RAW]
-  extra_hosts:
-    - "host.docker.internal:host-gateway"
-  volumes:
-    - runs:/data
-    - ./network:/opt/network:ro
-  restart: "no"
-
-x-drone: &drone
-  <<: *node
-  command: ["bash", "/opt/network/drone.sh"]
-  depends_on: [gcs]
-
 services:
   gcs:
-    <<: *node
+    image: ${BOEING3_BASE_IMAGE:-boeing3-base:local}
+    profiles: ["network"]
     hostname: gcs
+    cap_add: [NET_ADMIN, NET_RAW]
     environment: { NODE_IP: "172.28.0.10" }
+    volumes:
+      - runs:/data
+      - ./network:/opt/network:ro
     command: ["python3", "-u", "/opt/network/gcs_monitor.py"]
+    restart: "no"
     networks:
       swarmnet:
         ipv4_address: 172.28.0.10
-
-  drone1:
-    <<: *drone
-    hostname: drone1
-    environment: { SYSID: "1", NODE_IP: "172.28.0.11", HOME_LOCATION: "37.22960,-80.41390,634,0" }
-    networks:
-      swarmnet:
-        ipv4_address: 172.28.0.11
-
-  drone2:
-    <<: *drone
-    hostname: drone2
-    environment: { SYSID: "2", NODE_IP: "172.28.0.12", HOME_LOCATION: "37.22960,-80.41375,634,0" }
-    networks:
-      swarmnet:
-        ipv4_address: 172.28.0.12
-
-  drone3:
-    <<: *drone
-    hostname: drone3
-    environment: { SYSID: "3", NODE_IP: "172.28.0.13", HOME_LOCATION: "37.22960,-80.41360,634,0" }
-    networks:
-      swarmnet:
-        ipv4_address: 172.28.0.13
-
-  drone4:
-    <<: *drone
-    hostname: drone4
-    environment: { SYSID: "4", NODE_IP: "172.28.0.14", HOME_LOCATION: "37.22960,-80.41345,634,0" }
-    networks:
-      swarmnet:
-        ipv4_address: 172.28.0.14
-
-  drone5:
-    <<: *drone
-    hostname: drone5
-    environment: { SYSID: "5", NODE_IP: "172.28.0.15", HOME_LOCATION: "37.22960,-80.41330,634,0" }
-    networks:
-      swarmnet:
-        ipv4_address: 172.28.0.15
 
   capture:
     image: ${BOEING3_BASE_IMAGE:-boeing3-base:local}

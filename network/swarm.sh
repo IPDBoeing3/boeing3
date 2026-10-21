@@ -1,29 +1,37 @@
 #!/usr/bin/env bash
-# One command for the drone swarm: start it, fly missions, add and remove drones, and test the network.
+# One command for the drone swarm: start it, fly missions, grow or shrink it, and test the network.
 #
-#   bash network/swarm.sh up [N]       start ground control and drones 1..N on the ground (default 3, max 5)
-#   bash network/swarm.sh missions     list the missions you can fly
-#   bash network/swarm.sh start [NAME] take off and fly a mission (default: square)
-#   bash network/swarm.sh watch        live table of what every drone is doing (Ctrl+C stops watching only)
-#   bash network/swarm.sh add N        add drone N; if a mission is running it takes off and joins the formation
-#   bash network/swarm.sh remove N     remove drone N (it disappears, even mid-flight)
-#   bash network/swarm.sh land         stop the mission: every drone flies home and lands
-#   bash network/swarm.sh status       who can hear whom on the network
-#   bash network/swarm.sh link-off N   cut drone N's radio (100% packet loss)
-#   bash network/swarm.sh link-on N    give drone N its radio back
-#   bash network/swarm.sh ping         every device pings every other device
-#   bash network/swarm.sh capture [S]  record S seconds of network traffic with tcpdump (default 20)
-#   bash network/swarm.sh check        run the network tests and print PASS/FAIL
-#   bash network/swarm.sh logs [NAME]  follow one container's log (gcs, drone1, ...)
-#   bash network/swarm.sh down         stop everything
+#   bash network/swarm.sh up [N]         start ground control and N drones on the ground (default 3)
+#   bash network/swarm.sh size N         grow or shrink the swarm to exactly N drones (works mid-flight)
+#   bash network/swarm.sh add [N]        add one drone (the next free number, or drone N)
+#   bash network/swarm.sh remove [N]     remove one drone (the highest number, or drone N)
+#   bash network/swarm.sh missions       list the missions you can fly
+#   bash network/swarm.sh start [NAME]   take off and fly a mission (default: square)
+#   bash network/swarm.sh watch          live table of what every drone is doing (Ctrl+C stops watching only)
+#   bash network/swarm.sh land           stop the mission: every drone flies home and lands
+#   bash network/swarm.sh status         who can hear whom on the network
+#   bash network/swarm.sh link-off N     cut drone N's radio (100% packet loss)
+#   bash network/swarm.sh link-on N      give drone N its radio back
+#   bash network/swarm.sh ping           every device pings every other device
+#   bash network/swarm.sh capture [S]    record S seconds of network traffic with tcpdump (default 20)
+#   bash network/swarm.sh check          run the network tests and print PASS/FAIL
+#   bash network/swarm.sh logs [NAME]    follow one container's log (gcs, drone1, drone2, ...)
+#   bash network/swarm.sh down           stop everything
+#
+# Drones join and leave while a mission is flying: a new drone takes off and finds its place in the V.
 set -o pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 FILES=(-f docker-compose.yml -f docker-compose.network.yml)
 DC=(docker compose "${FILES[@]}" --profile network)
-MAX_DRONES=5
-NAMES=(gcs drone1 drone2 drone3 drone4 drone5)
-IPS=(172.28.0.10 172.28.0.11 172.28.0.12 172.28.0.13 172.28.0.14 172.28.0.15)
+IMAGE="${BOEING3_BASE_IMAGE:-boeing3-base:local}"
+MAX_DRONES=20  # addresses 172.28.0.11 to .30; Docker keeps .192 and up for itself
+
+# ---------------------------------------------------------------- drone containers
+drone_ip() { echo "172.28.0.$((10 + $1))"; }
+
+# Drones start in a row, about 13 m apart, heading east from the first one.
+drone_home() { awk -v i="$1" 'BEGIN { printf "37.22960,%.5f,634,0", -80.41390 + 0.00015 * (i - 1) }'; }
 
 need_id() {
     if [[ ! "$1" =~ ^[0-9]+$ ]] || (( $1 < 1 || $1 > MAX_DRONES )); then
@@ -32,17 +40,42 @@ need_id() {
     fi
 }
 
-is_running() { [[ -n "$("${DC[@]}" ps -q "$1" 2> /dev/null)" ]]; }
-
-running_ids() {
-    local ids="" i
-    for ((i = 1; i <= MAX_DRONES; i++)); do
-        if is_running "drone$i"; then ids="$ids,$i"; fi
-    done
-    echo "${ids#,}"
+# Numbers of the drones that are running, lowest first, one per line.
+drone_ids() {
+    docker ps --filter label=boeing3.drone --format '{{.Label "boeing3.drone"}}' | sort -n
 }
 
-in_gcs() { "${DC[@]}" exec -T gcs "$@"; }
+running_ids() { drone_ids | paste -sd, -; }
+
+drone_running() { drone_ids | grep -qx "$1"; }
+
+start_drone() {
+    local i="$1" qgc=()
+    drone_running "$i" && return 0
+    docker rm -f "boeing3-drone$i" > /dev/null 2>&1
+    if [[ -n "${QGC:-}" ]]; then qgc=(-e "QGC=$QGC"); fi
+    docker run -d --name "boeing3-drone$i" --hostname "drone$i" --label "boeing3.drone=$i" \
+        --network boeing3_net --ip "$(drone_ip "$i")" \
+        --cap-add NET_ADMIN --cap-add NET_RAW --add-host host.docker.internal:host-gateway \
+        -v boeing3_runs:/data -v "$PWD/network:/opt/network:ro" \
+        -e "SYSID=$i" -e "NODE_IP=$(drone_ip "$i")" -e "HOME_LOCATION=$(drone_home "$i")" "${qgc[@]}" \
+        "$IMAGE" bash /opt/network/drone.sh > /dev/null || return 1
+    echo "drone$i started at $(drone_ip "$i")"
+}
+
+stop_drone() {
+    docker rm -f "boeing3-drone$1" > /dev/null 2>&1 && echo "drone$1 removed"
+}
+
+# Run a command inside ground control or a drone.
+in_node() {
+    local name="$1"; shift
+    if [[ $name == gcs ]]; then "${DC[@]}" exec -T gcs "$@"; else docker exec "boeing3-$name" "$@"; fi
+}
+
+in_gcs() { in_node gcs "$@"; }
+
+gcs_running() { [[ -n "$("${DC[@]}" ps -q gcs 2> /dev/null)" ]]; }
 
 # Codespaces run an older firewall (iptables-legacy) that drops traffic between containers, so let boeing3_net through.
 # Docker Desktop on Mac/Windows has no such firewall, so this does nothing there.
@@ -60,6 +93,7 @@ allow_bridge_traffic() {
     fi
 }
 
+# ---------------------------------------------------------------- missions
 # Writes /data/network/mission.json, which every drone reads once a second.
 set_mission() {
     in_gcs python3 - "$@" << 'PY'
@@ -84,40 +118,62 @@ os.replace(path + ".tmp", path)
 PY
 }
 
+mission_running() {
+    in_gcs python3 -c 'import json,sys; sys.exit(0 if json.load(open("/data/network/mission.json")).get("active") else 1)' 2> /dev/null
+}
+
+# ---------------------------------------------------------------- commands
 cmd_up() {
-    local n="${1:-3}" services=() i
+    local n="${1:-3}" i
     need_id "$n"
-    for ((i = 1; i <= n; i++)); do services+=("drone$i"); done
+    if (( n > 10 )); then echo "Note: $n drones is a lot for one laptop; each one runs its own autopilot."; fi
     # --pull never: always use the image built on this machine.
-    if ! "${DC[@]}" up -d --pull never gcs; then
+    # --remove-orphans clears drones left over from the older setup that listed them in the compose file.
+    if ! "${DC[@]}" up -d --pull never --remove-orphans gcs; then
         echo "Could not start. Build the image first: docker compose build base" >&2
         return 1
     fi
+    allow_bridge_traffic
     # A fresh swarm starts on the ground, even if a mission was running when it was last stopped.
     if [[ -z "$(running_ids)" ]]; then set_mission stop "network started" > /dev/null; fi
-    "${DC[@]}" up -d --pull never "${services[@]}" || return 1
-    allow_bridge_traffic
+    for ((i = 1; i <= n; i++)); do start_drone "$i" || return 1; done
     echo
-    echo "Ground control and ${services[*]} are up. Give them about 60 s to get GPS, then:"
+    echo "Ground control and $n drones are up. Give them about 60 s to get GPS, then:"
     echo "  bash network/swarm.sh start      # fly the default mission"
     echo "  bash network/swarm.sh watch      # see what each drone is doing"
 }
 
 cmd_add() {
-    need_id "$1"
-    "${DC[@]}" up -d --pull never "drone$1" || return 1
-    allow_bridge_traffic
-    if in_gcs python3 -c 'import json,sys; sys.exit(0 if json.load(open("/data/network/mission.json")).get("active") else 1)' 2> /dev/null; then
-        echo "drone$1 added. A mission is running, so it will take off and join the formation once it has GPS (about 60 s)."
-    else
-        echo "drone$1 added. It will fly with the swarm on the next: bash network/swarm.sh start"
+    local i="$1"
+    gcs_running || { echo "Start the swarm first: bash network/swarm.sh up" >&2; return 1; }
+    if [[ -z "$i" ]]; then
+        # The lowest free number, so a removed drone's slot gets filled first.
+        for ((i = 1; i <= MAX_DRONES; i++)); do drone_running "$i" || break; done
+    fi
+    need_id "$i"
+    if drone_running "$i"; then echo "drone$i is already in the swarm"; return 0; fi
+    start_drone "$i" || return 1
+    if mission_running; then
+        echo "A mission is running, so drone$i will take off and join the formation once it has GPS (about 60 s)."
     fi
 }
 
 cmd_remove() {
-    need_id "$1"
-    "${DC[@]}" stop -t 2 "drone$1" > /dev/null && "${DC[@]}" rm -f "drone$1" > /dev/null
-    echo "drone$1 removed."
+    local i="$1"
+    if [[ -z "$i" ]]; then i="$(drone_ids | tail -1)"; fi
+    if [[ -z "$i" ]]; then echo "No drones are running"; return 0; fi
+    need_id "$i"
+    stop_drone "$i" || echo "drone$i was not running"
+}
+
+cmd_size() {
+    local n="$1" i
+    [[ "$n" =~ ^[0-9]+$ ]] && (( n <= MAX_DRONES )) || { echo "Give a size from 0 to $MAX_DRONES" >&2; exit 2; }
+    gcs_running || { cmd_up "$n"; return; }
+    for i in $(drone_ids); do (( i > n )) && stop_drone "$i"; done
+    for ((i = 1; i <= n; i++)); do start_drone "$i" || return 1; done
+    echo "The swarm now has $n drones."
+    if (( n > 0 )) && mission_running; then echo "New drones take off and join the formation once they have GPS (about 60 s)."; fi
 }
 
 cmd_missions() {
@@ -148,16 +204,16 @@ cmd_watch() {
 status() { in_gcs python3 /opt/network/status.py "$@"; }
 
 cmd_ping() {
-    local ok=0 src dst
-    for src in 0 1 2 3 4 5; do
-        is_running "${NAMES[$src]}" || continue
-        for dst in 0 1 2 3 4 5; do
+    local ok=0 nodes src dst dst_ip
+    nodes="gcs $(drone_ids | sed 's/^/drone/' | tr '\n' ' ')"
+    for src in $nodes; do
+        for dst in $nodes; do
             [[ $src == "$dst" ]] && continue
-            is_running "${NAMES[$dst]}" || continue
-            if "${DC[@]}" exec -T "${NAMES[$src]}" sudo ping -c 1 -W 2 "${IPS[$dst]}" > /dev/null 2>&1; then
-                echo "  ${NAMES[$src]} -> ${NAMES[$dst]} (${IPS[$dst]}): reachable"
+            if [[ $dst == gcs ]]; then dst_ip=172.28.0.10; else dst_ip="$(drone_ip "${dst#drone}")"; fi
+            if in_node "$src" sudo ping -c 1 -W 2 "$dst_ip" > /dev/null 2>&1; then
+                echo "  $src -> $dst ($dst_ip): reachable"
             else
-                echo "  ${NAMES[$src]} -> ${NAMES[$dst]} (${IPS[$dst]}): NOT reachable"
+                echo "  $src -> $dst ($dst_ip): NOT reachable"
                 ok=1
             fi
         done
@@ -166,20 +222,31 @@ cmd_ping() {
 }
 
 cmd_capture() {
-    local secs="${1:-20}" expect="${IPS[0]}" i
-    for i in ${2:-$(running_ids | tr , ' ')}; do expect="$expect ${IPS[$i]}"; done
+    local secs="${1:-20}" expect="172.28.0.10" i
+    for i in ${2:-$(drone_ids)}; do expect="$expect $(drone_ip "$i")"; done
     CAPTURE_SECONDS="$secs" EXPECT_IPS="$expect" docker compose "${FILES[@]}" --profile capture run --rm capture
 }
 
 link() {
     need_id "$1"
     if [[ $2 == off ]]; then
-        "${DC[@]}" exec -T "drone$1" sudo tc qdisc replace dev eth0 root netem loss 100%
+        in_node "drone$1" sudo tc qdisc replace dev eth0 root netem loss 100%
         echo "drone$1: radio OFF (everything it sends is dropped)"
     else
-        "${DC[@]}" exec -T "drone$1" sudo tc qdisc del dev eth0 root 2> /dev/null
+        in_node "drone$1" sudo tc qdisc del dev eth0 root 2> /dev/null
         echo "drone$1: radio ON"
     fi
+}
+
+cmd_logs() {
+    local name="${1:-gcs}"
+    if [[ $name == gcs ]]; then "${DC[@]}" logs -f --tail 50 gcs; else docker logs -f --tail 50 "boeing3-$name"; fi
+}
+
+cmd_down() {
+    local i
+    for i in $(drone_ids); do stop_drone "$i"; done
+    "${DC[@]}" down --remove-orphans
 }
 
 cmd_check() {
@@ -191,7 +258,7 @@ cmd_check() {
     }
 
     echo "=== Starting ground control and 3 drones"
-    cmd_up 3 || exit 1
+    cmd_size 3 || exit 1
 
     run_test "Ground control hears every drone" status --expect 1,2,3 --check gcs --wait 180
     run_test "Every drone pair exchanges messages" status --expect 1,2,3 --check peers --wait 60
@@ -205,9 +272,9 @@ cmd_check() {
     run_test "drone3 comes back when its radio returns" status --expect 1,2,3 --wait 60
 
     echo; echo "=== Removing drone3, then adding it back"
-    cmd_remove 3
+    stop_drone 3
     run_test "Removing drone3 leaves drones 1 and 2 working" status --expect 1,2 --lost 3 --wait 30
-    "${DC[@]}" up -d --pull never drone3 > /dev/null 2>&1
+    start_drone 3
     run_test "Adding drone3 back rejoins the swarm" status --expect 1,2,3 --wait 180
 
     stamp="$(date +%Y%m%d_%H%M%S)"
@@ -222,11 +289,12 @@ cmd_check() {
 
 case "${1:-}" in
     up)        cmd_up "${2:-3}" ;;
+    size)      cmd_size "${2:-}" ;;
+    add)       cmd_add "${2:-}" ;;
+    remove)    cmd_remove "${2:-}" ;;
     missions)  cmd_missions ;;
     start|fly) cmd_start "${2:-square}" ;;
     watch)     cmd_watch ;;
-    add)       cmd_add "${2:-}" ;;
-    remove)    cmd_remove "${2:-}" ;;
     land)      set_mission stop "land command" && echo "Landing: every drone is flying home." ;;
     status)    ids="$(running_ids)"; status --expect "${ids:-1,2,3}" ;;
     link-off)  link "${2:-}" off ;;
@@ -234,7 +302,7 @@ case "${1:-}" in
     ping)      cmd_ping ;;
     capture)   cmd_capture "${2:-20}" ;;
     check)     cmd_check ;;
-    logs)      "${DC[@]}" logs -f --tail 50 "${2:-gcs}" ;;
-    down)      "${DC[@]}" down ;;
-    *)         sed -n '2,19p' "$0"; exit 2 ;;
+    logs)      cmd_logs "${2:-gcs}" ;;
+    down)      cmd_down ;;
+    *)         sed -n '2,23p' "$0"; exit 2 ;;
 esac
