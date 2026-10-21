@@ -15,17 +15,29 @@
 #   bash network/swarm.sh ping           every device pings every other device
 #   bash network/swarm.sh capture [S]    record S seconds of network traffic with tcpdump (default 20)
 #   bash network/swarm.sh check          run the network tests and print PASS/FAIL
-#   bash network/swarm.sh logs [NAME]    follow one container's log (gcs, drone1, drone2, ...)
+#   bash network/swarm.sh logs [NAME]    follow one container's log (gcs, air, drone1, drone2, ...)
 #   bash network/swarm.sh demo           run the whole demo by itself, narrated on screen (about 10 minutes)
 #   bash network/swarm.sh down           stop everything
 #
-# Drones join and leave while a mission is flying: a new drone takes off and finds its place in the V.
+# The radio between the drones is UAVLnQ's ns-3 Wi-Fi mesh, running in an "air" container built from the
+# UAVLnQ image (boeing3-uavlnq). If that image hasn't been built, the drones talk directly instead.
+# Force one or the other with RADIO=ns3 or RADIO=direct, e.g.:  RADIO=direct bash network/swarm.sh up
 set -o pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 FILES=(-f docker-compose.yml -f docker-compose.network.yml)
 DC=(docker compose "${FILES[@]}" --profile network)
 IMAGE="${BOEING3_BASE_IMAGE:-boeing3-base:local}"
+UAVLNQ_IMAGE="${BOEING3_UAVLNQ_IMAGE:-boeing3-uavlnq:local}"
+AIR_IP=172.28.0.100
+if [[ -z "${RADIO:-}" ]]; then
+    # Match a swarm that is already running; otherwise use ns-3 whenever the UAVLnQ image exists.
+    if [[ -n "$(docker ps -q -f name=^/boeing3-air$)" ]]; then RADIO=ns3
+    elif [[ -n "$(docker ps -q --filter label=boeing3.drone)" ]]; then RADIO=direct
+    elif docker image inspect "$UAVLNQ_IMAGE" > /dev/null 2>&1; then RADIO=ns3
+    else RADIO=direct
+    fi
+fi
 MAX_DRONES=20  # addresses 172.28.0.11 to .30; Docker keeps .192 and up for itself
 
 # ---------------------------------------------------------------- drone containers
@@ -59,9 +71,27 @@ start_drone() {
         --network boeing3_net --ip "$(drone_ip "$i")" \
         --cap-add NET_ADMIN --cap-add NET_RAW --add-host host.docker.internal:host-gateway \
         -v boeing3_runs:/data -v "$PWD/network:/opt/network:ro" \
-        -e "SYSID=$i" -e "NODE_IP=$(drone_ip "$i")" -e "HOME_LOCATION=$(drone_home "$i")" "${qgc[@]}" \
+        -e "SYSID=$i" -e "NODE_IP=$(drone_ip "$i")" -e "HOME_LOCATION=$(drone_home "$i")" \
+        -e "RADIO=$RADIO" -e "AIR_IP=$AIR_IP" "${qgc[@]}" \
         "$IMAGE" bash /opt/network/drone.sh > /dev/null || return 1
     echo "drone$i started at $(drone_ip "$i")"
+}
+
+# The "air": UAVLnQ's ns-3 Wi-Fi mesh, which carries every message between the drones.
+start_air() {
+    [[ $RADIO == ns3 ]] || return 0
+    [[ -n "$(docker ps -q -f name=^/boeing3-air$)" ]] && return 0
+    docker rm -f boeing3-air > /dev/null 2>&1
+    if ! docker image inspect "$UAVLNQ_IMAGE" > /dev/null 2>&1; then
+        echo "RADIO=ns3 needs the UAVLnQ image. Build it with:" >&2
+        echo "  docker compose -f docker-compose.yml -f docker-compose.uavlnq.yml build uavlnq" >&2
+        return 1
+    fi
+    docker run -d --name boeing3-air --hostname air --label boeing3.air=1 \
+        --network boeing3_net --ip "$AIR_IP" -v boeing3_runs:/data \
+        "$UAVLNQ_IMAGE" bash -c '"$UAVLNQ_SWARM_AIR_BIN" --world=/data/world --status=/data/network/air.json' \
+        > /dev/null || return 1
+    echo "air started at $AIR_IP: UAVLnQ's ns-3 Wi-Fi mesh"
 }
 
 stop_drone() {
@@ -148,8 +178,10 @@ cmd_up() {
     allow_bridge_traffic
     # A fresh swarm starts on the ground, even if a mission was running when it was last stopped.
     if [[ -z "$(running_ids)" ]]; then set_mission stop "network started" > /dev/null; fi
+    start_air || return 1
     for ((i = 1; i <= n; i++)); do start_drone "$i" || return 1; done
     echo
+    if [[ $RADIO == ns3 ]]; then echo "Radio: UAVLnQ's ns-3 Wi-Fi mesh"; else echo "Radio: direct over the Docker network"; fi
     echo "Ground control and $n drones are up. Give them about 60 s to get GPS, then:"
     echo "  bash network/swarm.sh start      # fly the default mission"
     echo "  bash network/swarm.sh watch      # see what each drone is doing"
@@ -182,6 +214,7 @@ cmd_size() {
     local n="$1" i
     [[ "$n" =~ ^[0-9]+$ ]] && (( n <= MAX_DRONES )) || { echo "Give a size from 0 to $MAX_DRONES" >&2; exit 2; }
     gcs_running || { cmd_up "$n"; return; }
+    start_air || return 1
     for i in $(drone_ids); do (( i > n )) && stop_drone "$i"; done
     for ((i = 1; i <= n; i++)); do start_drone "$i" || return 1; done
     echo "The swarm now has $n drones."
@@ -252,12 +285,13 @@ link() {
 
 cmd_logs() {
     local name="${1:-gcs}"
-    if [[ $name == gcs ]]; then "${DC[@]}" logs -f --tail 50 gcs; else docker logs -f --tail 50 "boeing3-$name"; fi
+    if [[ $name == gcs ]]; then "${DC[@]}" logs -f --tail 50 gcs; else docker logs -f --tail 50 "boeing3-$name"; fi  # gcs, air, drone1, ...
 }
 
 cmd_down() {
     local i
     for i in $(drone_ids); do stop_drone "$i"; done
+    docker rm -f boeing3-air > /dev/null 2>&1 && echo "air removed"
     "${DC[@]}" down --remove-orphans
 }
 
@@ -294,7 +328,7 @@ part() {
 
 cmd_demo() {
     part "PART 1 of 4  -  The swarm starts" \
-         "Ground control and 3 drones start on the ground and find each other over the network."
+         "Ground control and 3 drones start on the ground. Radio between the drones: $( [[ $RADIO == ns3 ]] && echo "UAVLnQ's ns-3 Wi-Fi mesh" || echo "direct Docker network")."
     cmd_size 3 > /dev/null || return 1
     if [[ -n "$(in_gcs python3 -c 'import json; print(json.load(open("/data/network/mission.json")).get("active") or "")' 2> /dev/null)" ]]; then
         set_mission stop "demo restarting" > /dev/null
