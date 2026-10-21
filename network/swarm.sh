@@ -141,8 +141,8 @@ if action == "start":
         try:
             lines = open(params["route_file"]).read().split()
         except OSError:
-            sys.exit(f"Can't read {params['route_file']}. Is the uavlnq submodule checked out? "
-                     "Run: git submodule update --init uavlnq")
+            sys.exit(f"Can't read {params['route_file']}. It should be uavlnq/mission/mission-drone-1.pln "
+                     "in the repo; restart the swarm with: bash network/swarm.sh down && bash network/swarm.sh up")
         params["route"] = [[float(v) for v in ln.split(",")[1:4]] for ln in lines if ln.split(",")[0] == "1"]
         if not params["route"]:
             sys.exit(f"No waypoints for drone 1 in {params['route_file']}")
