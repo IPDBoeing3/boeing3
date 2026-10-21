@@ -68,6 +68,29 @@ def evaluate(expect, lost, check, gcs_ok, gcs_hears, peer):
     return problems
 
 
+def flight_table():
+    """One line per drone: what it is doing in the air right now."""
+    now = time.time()
+    mission = load("mission") or {}
+    if mission.get("active"):
+        head = f"mission: '{mission.get('name')}' running"
+    elif mission.get("name"):
+        head = f"mission: none running (last: '{mission.get('name')}', {mission.get('reason', 'stopped')})"
+    else:
+        head = "mission: none started yet - run: bash network/swarm.sh start"
+    lines = [head, f"{'':7} {'flight':12} {'mode':9} {'armed':5} {'alt m':>6} {'formation err m':>15}  note"]
+    for path in sorted(p for p in os.listdir(STATUS_DIR) if p.startswith("drone") and p.endswith(".json")):
+        doc = load(path[:-5])
+        if not fresh(doc, now):
+            continue
+        alt = (doc.get("position") or {}).get("alt_m")
+        err = doc.get("formation_error_m")
+        lines.append(f"{doc['node']:7} {doc.get('flight', '-'):12} {str(doc.get('mode', '-')):9} "
+                     f"{'yes' if doc.get('armed') else 'no':5} {('%.1f' % alt) if alt is not None else '-':>6} "
+                     f"{('%.1f' % err) if err is not None else '-':>15}  {doc.get('flight_note', '')}")
+    return "\n".join(lines)
+
+
 def ids_arg(text):
     return sorted({int(x) for x in text.split(",") if x.strip()})
 
@@ -78,7 +101,12 @@ def main():
     ap.add_argument("--lost", type=ids_arg, default=[], help="drones that must NOT be heard, e.g. 3")
     ap.add_argument("--check", choices=["gcs", "peers", "all"], default="all")
     ap.add_argument("--wait", type=float, default=0, help="keep checking for up to this many seconds")
+    ap.add_argument("--flight", action="store_true", help="show what each drone is doing in the air")
     args = ap.parse_args()
+
+    if args.flight:
+        print(flight_table())
+        return 0
 
     expect = args.expect
     if expect is None:
