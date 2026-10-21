@@ -1,45 +1,44 @@
-# Drone network (Sprint 2)
+# Drone swarm network
 
 Author: Mridula Thulasiraman
 
-Ground control and three simulated drones each run in their own container on the team network `boeing3_net`. The network comes from `docker-compose.yml`, and the address plan is Afeef's.
+Ground control and a swarm of simulated drones, each in its own container on the team network `boeing3_net`. The network comes from `docker-compose.yml`, and the address plan is Afeef's. Drone 1 leads, and the others follow it in a V.
 
 ```
-                     boeing3_net  172.28.0.0/24
-  ┌──────────────────────────────────────────────────────────────┐
-  │                 gcs  172.28.0.10   (listens on UDP 14550)    │
-  │                  ▲          ▲           ▲                    │
-  │      heartbeats  │          │           │                    │
-  │                  │          │           │                    │
-  │   drone1 .11 ◄──────► drone2 .12 ◄──────► drone3 .13          │
-  │        ▲                                      ▲              │
-  │        └────────── positions, UDP 15000 ──────┘              │
-  └──────────────────────────────────────────────────────────────┘
+                        boeing3_net  172.28.0.0/24
+  ┌───────────────────────────────────────────────────────────────────┐
+  │                   gcs  172.28.0.10   (listens on UDP 14550)        │
+  │                     ▲        ▲        ▲        ▲   heartbeats       │
+  │   drone1 .11    drone2 .12    drone3 .13    ...    droneN .(10+N)   │
+  │       └────────────┴─────────────┴──────────────────┘             │
+  │            positions, broadcast to everyone on UDP 15000           │
+  └───────────────────────────────────────────────────────────────────┘
         each drone also sends to QGroundControl on the laptop (UDP 14550)
 ```
 
 ## Who is where
 
-| Device | Container | IP address | MAVLink system ID | Ports |
-|---|---|---|---|---|
-| Ground control | `gcs` | 172.28.0.10 | 255 | listens on UDP 14550 |
-| Drone 1 | `drone1` | 172.28.0.11 | 1 | sends to gcs:14550; drone-to-drone on UDP 15000 |
-| Drone 2 | `drone2` | 172.28.0.12 | 2 | sends to gcs:14550; drone-to-drone on UDP 15000 |
-| Drone 3 | `drone3` | 172.28.0.13 | 3 | sends to gcs:14550; drone-to-drone on UDP 15000 |
-| Drone 4 | `drone4` | 172.28.0.14 | 4 | started with `swarm.sh add 4` |
-| Drone 5 | `drone5` | 172.28.0.15 | 5 | started with `swarm.sh add 5` |
+| Device | Container | IP address | MAVLink system ID |
+|---|---|---|---|
+| Ground control | `boeing3-gcs-1` | 172.28.0.10 | 255 (listens on UDP 14550) |
+| Drone N (1 to 20) | `boeing3-droneN` | 172.28.0.(10+N), e.g. drone1 = .11, drone6 = .16 | N |
 
-No two drones share an ID or an address. Each drone runs in its own container, so the ports can be the same in every drone.
+Drone 1 is always the leader. `swarm.sh` creates each drone's container itself and works out its address, system ID and start point (a row, about 13 m apart) from its number, so the swarm can be any size without editing any files.
+
+Ports, the same in every drone:
+- **UDP 14550:** the drone sends to ground control here.
+- **UDP 15000:** drones broadcast to each other here, to 172.28.0.255, so every drone hears every other drone with no list of who is in the swarm.
+- **UDP 14550 on the laptop:** each drone also sends a copy to QGroundControl, if one is running.
 
 Each drone container runs two programs:
 - **ArduCopter (the simulator).** It sends telemetry to ground control. It also sends a copy to the swarm agent in the same container, and another to QGroundControl on the laptop if the laptop can be reached.
-- **`swarm_link.py` (the swarm agent).** Once a second it sends a heartbeat and the drone's position to every other drone, and it records what it hears back.
+- **`swarm_link.py` (the swarm agent).** It's the drone's companion computer: it broadcasts the drone's position and flies the mission.
 
 ## Files
 
 | File | What it does |
 |---|---|
-| `../docker-compose.network.yml` | The `gcs`, `drone1`–`drone5` and `capture` services. Uses the team base image, so nothing new needs building. |
+| `../docker-compose.network.yml` | The `gcs` and `capture` services. Drone containers are created by `swarm.sh`. Everything uses the team base image, so nothing new needs building. |
 | `drone.sh` | Starts one drone: the simulator plus the swarm agent. |
 | `swarm_link.py` | The drone's companion computer: drone-to-drone messages over UDP 15000, and flying the active mission as leader or follower. |
 | `missions.json` | The missions you can fly. |
@@ -55,9 +54,9 @@ Every program writes its view to `/data/network/<name>.json` in the shared `boei
 Run these from the top of the team repo. Docker and the `boeing3-base:local` image are needed.
 
 ```bash
-bash network/swarm.sh up          # ground control + drones 1-3
+bash network/swarm.sh up          # ground control + drones 1-3 (or: up 6)
 bash network/swarm.sh status      # table: who hears whom
-bash network/swarm.sh check       # every Sprint 2 network test, PASS/FAIL
+bash network/swarm.sh check       # the network tests, PASS/FAIL
 bash network/swarm.sh down        # stop everything
 ```
 
@@ -65,8 +64,8 @@ Other commands:
 
 ```bash
 bash network/swarm.sh up 1        # ground control + drone1 only
-bash network/swarm.sh add 2       # add drone2
-bash network/swarm.sh remove 2    # remove drone2
+bash network/swarm.sh add         # add the next drone
+bash network/swarm.sh remove      # remove the highest-numbered drone
 bash network/swarm.sh link-off 3  # cut drone3's link (100% packet loss with tc/netem)
 bash network/swarm.sh link-on 3   # restore it
 bash network/swarm.sh ping        # every device pings every other device
@@ -76,42 +75,50 @@ bash network/swarm.sh logs drone1 # watch one container's log
 
 ## Flying the swarm
 
-Each drone container is one drone: the ArduPilot autopilot plus `swarm_link.py` as its companion computer.
-
 ```bash
-bash network/swarm.sh up          # ground control + drones 1-3, on the ground (give them about 60 s for GPS)
+bash network/swarm.sh up 6        # ground control + 6 drones, on the ground (give them about 60 s for GPS)
 bash network/swarm.sh missions    # list the missions in missions.json
 bash network/swarm.sh start       # fly the default mission ("square")
 bash network/swarm.sh watch       # live table: flight state, mode, altitude, formation error
-bash network/swarm.sh remove 3    # drone3 disappears, even mid-flight; the rest keep flying
-bash network/swarm.sh add 4       # drone4 starts; if a mission is running it takes off and joins the V
+bash network/swarm.sh size 8      # grow (or shrink) the swarm to 8 drones, even mid-flight
+bash network/swarm.sh add         # add one drone: the lowest free number
+bash network/swarm.sh remove 3    # remove drone3 (no number = the highest-numbered drone)
 bash network/swarm.sh link-off 1  # cut the leader's radio: followers hold, then fly home after 10 s
 bash network/swarm.sh land        # stop the mission: everyone flies home and lands
 ```
 
 How a mission flies:
 
-| Step | Leader (drone1) | Followers (drones 2-5) |
+| Step | Leader (drone1) | Followers (drone2 and up) |
 |---|---|---|
 | 1 | Arms in GUIDED mode and climbs to the mission altitude | Set ArduPilot's Follow parameters (`FOLL_*`), arm, and climb straight to their own height |
-| 2 | Hovers 15 s so the followers can get into place | Switch to ArduPilot **FOLLOW** mode, steered by the leader's position (5 messages a second over UDP 15000) |
-| 3 | Flies the route | Hold their spot in the V, which turns with the leader |
+| 2 | Hovers 15 s so the followers can get into place | Switch to ArduPilot **FOLLOW** mode, steered by the leader's position (5 messages a second) |
+| 3 | Flies the route | Hold their spot in the V |
 | 4 | Lands and marks the mission complete | Fly home when the leader lands, when the mission is stopped, or after 10 s without hearing the leader |
 
-Formation spots (metres forward, metres right of the leader, height above it):
+A drone added while a mission is flying gets GPS, takes off and moves into its spot by itself (about a minute). A removed drone simply disappears, and the rest carry on.
 
-| Drone | Forward | Right | Above leader |
+**Formation spots** fill a V row by row behind the leader. Drones 2 and 3 are 15 m back and 15 m out; 4 and 5 are 30 m back and 30 m out; and so on, alternating right and left. Each drone flies 5 m higher than the one before it, so no two share a height.
+
+| Drone | Back | Out | Above leader |
 |---|---|---|---|
-| drone2 | -15 | +15 | 5 |
-| drone3 | -15 | -15 | 10 |
-| drone4 | -30 | +30 | 15 |
-| drone5 | -30 | -30 | 20 |
+| drone2 | 15 m | 15 m right | 5 m |
+| drone3 | 15 m | 15 m left | 10 m |
+| drone4 | 30 m | 30 m right | 15 m |
+| drone5 | 30 m | 30 m left | 20 m |
+| drone6 | 45 m | 45 m right | 25 m |
 
-**Missions** live in `missions.json`. Right now there is one, `square`: 2 laps of a 100 m square at 20 m and 5 m/s. To add a mission, add an entry there. Only the `square` pattern is built so far, so a new mission can change its size, laps, height or speed.
+**Missions** live in `missions.json`. Right now there is one, `square`: 2 laps of a 100 m square at 20 m and 5 m/s. To add a mission, add an entry there. Only the `square` pattern is built so far, so a new mission can change its size, laps, height, speed and `formation_turns`.
+- `"formation_turns": false` (the default): the V keeps pointing north and slides along with the leader. Followers stay within a few metres of their spots, corners included.
+- `"formation_turns": true`: the V turns with the leader, so "behind" always means behind it. The back rows have to swing round a wide arc at every corner, so their error gets large.
 
-**The mission state** lives in `/data/network/mission.json`. `start` and `land` write it, and every drone reads it once a second. That's how a drone added mid-flight knows to join.
+**The mission state** lives in `/data/network/mission.json`. `start` and `land` write it, and every drone reads it once a second.
 
-**Formation error** is how far a follower is from its spot, in metres. Each follower logs it every second to `/data/network/formation-droneN-<time>.csv`. It stays within a few metres on straight legs and rises after each 90° corner while the V swings round. This is the number an attack should make worse.
+**Formation error** is how far a follower is from its spot, in metres. Each follower logs it every second to `/data/network/formation-droneN-<time>.csv`. This is the number an attack should make worse.
+
+## QGroundControl
+
+QGroundControl is the screen: it shows every drone on the map. Fly with `swarm.sh`, **not** with QGroundControl's Arm, Takeoff or Start buttons. Its **Start** tries to run a mission stored inside the autopilot (Auto mode), and our missions are flown by the companion computers instead, so it fails with "Vehicle failed to change to Auto mode". QGroundControl's **Land** and **Return** buttons are safe to use.
 
 ## What `check` tests
 
@@ -130,17 +137,6 @@ The results and every status file are saved in `/data/network/check-<time>/`. To
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.network.yml cp gcs:/data/network ./network-evidence
 ```
-
-## QGroundControl
-
-QGroundControl only works when Docker runs on your own laptop (Docker Desktop on Windows or Mac, or Docker on Linux).
-
-1. Open QGroundControl.
-2. Run `bash network/swarm.sh up`.
-
-All three drones appear in QGroundControl, because each drone sends to the laptop directly. To turn this off, set `QGC=off` before starting.
-
-From a Codespace there is no laptop to reach, so the drones simply skip this. Nothing errors.
 
 ## Troubleshooting
 
