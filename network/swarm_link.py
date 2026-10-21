@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import random
 import socket
 import time
 
@@ -16,16 +17,17 @@ BROADCAST = os.environ.get("BROADCAST", SUBNET_PREFIX + "255")
 PEER_PORT = int(os.environ.get("PEER_PORT", "15000"))
 SITL_LINK = os.environ.get("SITL_LINK", "udpin:127.0.0.1:14560")
 STATUS_DIR = os.environ.get("STATUS_DIR", "/data/network")
-MISSIONS_FILE = os.environ.get("MISSIONS_FILE", "/opt/network/missions.json")
+WORLD_DIR = os.environ.get("WORLD_DIR", "/data/world")
 MISSION_STATE = os.path.join(STATUS_DIR, "mission.json")
 LOST_AFTER = float(os.environ.get("LOST_AFTER", "5"))
 LEADER_ID = int(os.environ.get("LEADER_ID", "1"))
 LEADER_LOST_RTL = float(os.environ.get("LEADER_LOST_RTL", "10"))
+SENSOR_RANGE = float(os.environ.get("SENSOR_RANGE_M", "150"))
 AGENT_COMPONENT = 191  # MAV_COMP_ID_ONBOARD_COMPUTER, so our messages are not mistaken for the autopilot's
 
 GUIDED, RTL, FOLLOW = 4, 6, 23
 MODE_NAMES = {0: "STABILIZE", 3: "AUTO", 4: "GUIDED", 5: "LOITER", 6: "RTL", 9: "LAND", 17: "BRAKE", 23: "FOLLOW"}
-
+FLYING_STATES = ("TAKEOFF", "FORM_UP", "MISSION", "START_FOLLOW", "FOLLOWING")
 
 
 def formation_spot(sysid):
@@ -49,10 +51,14 @@ def offset_latlon(lat, lon, north_m, east_m):
             lon + east_m / (111_320.0 * math.cos(math.radians(lat))))
 
 
+def north_east_m(lat1, lon1, lat2, lon2):
+    """Metres north and east from point 1 to point 2."""
+    return ((lat2 - lat1) * 111_320.0,
+            (lon2 - lon1) * 111_320.0 * math.cos(math.radians(lat1)))
+
+
 def distance_m(lat1, lon1, lat2, lon2):
-    dn = (lat2 - lat1) * 111_320.0
-    de = (lon2 - lon1) * 111_320.0 * math.cos(math.radians(lat1))
-    return math.hypot(dn, de)
+    return math.hypot(*north_east_m(lat1, lon1, lat2, lon2))
 
 
 def read_json(path):
@@ -69,6 +75,50 @@ def write_json(path, doc):
     os.replace(path + ".tmp", path)
 
 
+class OnboardSensor:
+    """A simulated range-and-bearing sensor (think radar, or a camera with a range finder) aimed at the leader.
+
+    The simulator knows where every drone really is (WORLD_DIR, written by each drone from its own flight model).
+    This class plays the part of the sensor hardware: it turns the true positions into what a real sensor would
+    report - distance and direction with noise, and nothing at all past SENSOR_RANGE. The swarm logic only
+    ever sees that measurement, never the leader's true position, and the leader sends nothing over the radio.
+    """
+
+    def __init__(self):
+        self.last_detection = None
+        self.range_m = None
+        self.bearing_deg = None
+        self.estimate = None   # (lat, lon, relative alt m) of the leader, as measured
+        self.velocity = (0.0, 0.0, 0.0)
+        self.prev = None
+
+    def measure(self, own, now):
+        truth = read_json(os.path.join(WORLD_DIR, f"drone{LEADER_ID}.json"))
+        if own is None or not truth or now - truth.get("t", 0) > 1.0:
+            return None  # leader not in the world (removed) or not moving yet
+        my_lat, my_lon, my_alt = own.lat / 1e7, own.lon / 1e7, own.relative_alt / 1000.0
+        dn, de = north_east_m(my_lat, my_lon, truth["lat"], truth["lon"])
+        du = truth["rel_alt"] - my_alt
+        if math.sqrt(dn * dn + de * de + du * du) > SENSOR_RANGE:
+            return None  # out of range: the sensor simply sees nothing
+        rng = math.hypot(dn, de) * (1 + random.gauss(0, 0.01)) + random.gauss(0, 0.3)
+        bearing = math.atan2(de, dn) + math.radians(random.gauss(0, 1.0))
+        du += random.gauss(0, 0.3)
+        lat, lon = offset_latlon(my_lat, my_lon, rng * math.cos(bearing), rng * math.sin(bearing))
+        alt = my_alt + du
+        if self.prev and now > self.prev[3]:
+            # Speed from successive measurements, smoothed, because the sensor only measures position.
+            dt = now - self.prev[3]
+            vn, ve = north_east_m(self.prev[0], self.prev[1], lat, lon)
+            raw = (vn / dt, ve / dt, (alt - self.prev[2]) / dt)
+            self.velocity = tuple(0.7 * v + 0.3 * r for v, r in zip(self.velocity, raw))
+        self.prev = (lat, lon, alt, now)
+        self.estimate = (lat, lon, alt)
+        self.range_m, self.bearing_deg = rng, math.degrees(bearing) % 360
+        self.last_detection = now
+        return self.estimate
+
+
 class SwarmLink:
     def __init__(self):
         self.peers = {}  # filled in as other drones are heard, so drones can be added at any time
@@ -82,6 +132,9 @@ class SwarmLink:
         self.encoder = mavlink2.MAVLink(None, srcSystem=SYSID, srcComponent=AGENT_COMPONENT)
         self.parser = mavlink2.MAVLink(None)
         self.parser.robust_parsing = True
+        # Sensor readings are handed to the autopilot as the leader's position, which is what Follow mode expects.
+        self.sensor_encoder = mavlink2.MAVLink(None, srcSystem=LEADER_ID, srcComponent=1)
+        self.sensor = OnboardSensor()
 
         self.autopilot_seen = None
         self.last_position_msg = None
@@ -97,6 +150,7 @@ class SwarmLink:
         self.mission = None
         self.altitude = 20.0
         self.turns = False
+        self.follow_by = "radio"
         self.flight = "IDLE"
         self.flight_note = ""
         self.state_since = time.time()
@@ -152,6 +206,13 @@ class SwarmLink:
             0, SYSID, 1, mavutil.mavlink.MAV_FRAME_GLOBAL_RELATIVE_ALT_INT, 0b0000111111111000,
             int(lat * 1e7), int(lon * 1e7), alt, 0, 0, 0, 0, 0, 0, 0, 0)
 
+    def write_world(self, now):
+        """Our true position, for the simulator's world model (the part a real sensor would be looking at)."""
+        pos = self.last_position_msg
+        write_json(os.path.join(WORLD_DIR, f"drone{SYSID}.json"), {
+            "t": now, "lat": pos.lat / 1e7, "lon": pos.lon / 1e7, "rel_alt": pos.relative_alt / 1000.0,
+            "alt_amsl": pos.alt / 1000.0})
+
     # ---------------------------------------------------------------- talking to the other drones
     def heartbeat_bytes(self):
         msg = self.encoder.heartbeat_encode(
@@ -189,9 +250,25 @@ class SwarmLink:
                 if msg.get_type() == "GLOBAL_POSITION_INT":
                     peer["position"] = position_of(msg)
                     peer["heading"] = None if msg.hdg == 65535 else msg.hdg / 100.0
-                    # Followers pass the leader's position on to their autopilot; that is what Follow mode steers by.
-                    if src == LEADER_ID and SYSID != LEADER_ID:
+                    # Radio following: pass the leader's position on to our autopilot, which Follow mode steers by.
+                    if src == LEADER_ID and SYSID != LEADER_ID and self.follow_by == "radio":
                         self.sitl.write(msg.get_msgbuf())
+
+    def sense_leader(self, now):
+        """Sensor following: measure the leader and hand the measurement to our autopilot."""
+        est = self.sensor.measure(self.last_position_msg, now)
+        if est is None:
+            return
+        lat, lon, alt = est
+        own = self.last_position_msg
+        vn, ve, vu = self.sensor.velocity
+        msg = self.sensor_encoder.global_position_int_encode(
+            int(now * 1000) % 2**32, int(lat * 1e7), int(lon * 1e7),
+            int(own.alt + (alt - own.relative_alt / 1000.0) * 1000), int(alt * 1000),
+            int(vn * 100), int(ve * 100), int(-vu * 100), 65535)
+        data = msg.pack(self.sensor_encoder)
+        self.sensor_encoder.seq = (self.sensor_encoder.seq + 1) % 256
+        self.sitl.write(data)
 
     # ---------------------------------------------------------------- mission start / stop
     def check_mission(self):
@@ -226,19 +303,22 @@ class SwarmLink:
         if self.flight not in ("IDLE", "LANDED"):
             return
         self.altitude = float(params.get("altitude_m", 20))
+        self.follow_by = params.get("follow_by", "radio")
         # formation_turns: true = the V turns with the leader; false = the V keeps pointing north and slides along.
-        self.turns = bool(params.get("formation_turns", False))
+        # A sensor only measures where the leader is, not which way it faces, so sensor following always uses false.
+        self.turns = bool(params.get("formation_turns", False)) and self.follow_by == "radio"
         self.leader_was_high, self.leader_low_since, self.formation_error = False, None, None
+        self.sensor = OnboardSensor()
         if self.csv:
             self.csv.close()
             self.csv = None
         if SYSID == LEADER_ID:
             self.mission = {"name": name, "pattern": params.get("pattern", "square"),
-                            "size": float(params.get("size_m", 100)), "laps": max(1, int(params.get("laps", 2))),
-                            "speed": float(params.get("speed_ms", 5))}
+                            "size": float(params.get("size_m", 100)), "laps": max(1, int(params.get("laps", 1))),
+                            "speed": float(params.get("speed_ms", 5)), "route": params.get("route", [])}
             self.change("WAIT_GPS", f"leading '{name}'")
         else:
-            self.change("SETUP_FOLLOW", f"{'joining' if joining else 'following'} '{name}'")
+            self.change("SETUP_FOLLOW", f"{'joining' if joining else 'following'} '{name}' by {self.follow_by}")
 
     def go_home(self, why):
         if self.flight in ("IDLE", "LANDED"):
@@ -253,6 +333,16 @@ class SwarmLink:
         pos = self.last_position_msg
         alt = pos.relative_alt / 1000.0 if pos else 0.0
         is_leader = SYSID == LEADER_ID
+
+        if state == "TAKEOFF" and not self.armed and age > 5:
+            self.change("ARMING", "disarmed before takeoff, trying again")
+            return
+        # If the autopilot lands and disarms by itself (a safety action), stop pretending to fly.
+        if state in FLYING_STATES and state != "TAKEOFF" and not self.armed and age > 5:
+            if is_leader:
+                self.end_mission("the leader landed by itself")
+            self.change("LANDED", "landed by itself (autopilot safety action)")
+            return
 
         if state == "SETUP_FOLLOW":
             fwd, right, down = formation_spot(SYSID)
@@ -277,14 +367,12 @@ class SwarmLink:
                 self.change("TAKEOFF", f"climbing to {self.takeoff_alt():.0f} m")
                 return
             self.set_mode(GUIDED)
-            # Try a normal arm first. If pre-arm checks still fail after 90 s, force it (simulation only).
-            self.command(mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 1, 21196 if age > 90 else 0)
+            if not self.armed:
+                # Try a normal arm first. If pre-arm checks still fail after 90 s, force it (simulation only).
+                self.command(mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 1, 21196 if age > 90 else 0)
             self.next_action = now + 2
 
         elif state == "TAKEOFF":
-            if not self.armed and age > 5:
-                self.change("ARMING", "disarmed before takeoff, trying again")
-                return
             target = self.takeoff_alt()
             if alt >= target * 0.9:
                 if is_leader:
@@ -292,7 +380,11 @@ class SwarmLink:
                 else:
                     self.change("START_FOLLOW")
                 return
-            self.command(mavutil.mavlink.MAV_CMD_NAV_TAKEOFF, p7=target)
+            if alt > 1.0:
+                # Already off the ground: ArduPilot refuses a takeoff command in the air, so fly up instead.
+                self.goto(pos.lat / 1e7, pos.lon / 1e7, target)
+            else:
+                self.command(mavutil.mavlink.MAV_CMD_NAV_TAKEOFF, p7=target)
             self.next_action = now + 3
 
         elif state == "FORM_UP":
@@ -303,7 +395,7 @@ class SwarmLink:
                 self.next_action = now + 1
 
         elif state == "MISSION":
-            lat, lon = self.mission["points"][self.wp_index]
+            lat, lon, wp_alt = self.mission["points"][self.wp_index]
             if pos and distance_m(pos.lat / 1e7, pos.lon / 1e7, lat, lon) < 3.0:
                 self.wp_index += 1
                 if self.wp_index >= len(self.mission["points"]):
@@ -311,17 +403,17 @@ class SwarmLink:
                     return
                 self.flight_note = f"waypoint {self.wp_index + 1} of {len(self.mission['points'])}"
                 print(f"drone{SYSID} flight: MISSION - {self.flight_note}", flush=True)
-                lat, lon = self.mission["points"][self.wp_index]
-            self.goto(lat, lon, self.altitude)
+                lat, lon, wp_alt = self.mission["points"][self.wp_index]
+            self.goto(lat, lon, wp_alt)
             self.next_action = now + 1
 
         elif state == "START_FOLLOW":
             if self.mode == FOLLOW:
                 fwd, right, _ = formation_spot(SYSID)
-                self.change("FOLLOWING", f"spot {fwd:+.0f} m forward, {right:+.0f} m right of the leader")
+                self.change("FOLLOWING", f"spot {-fwd:.0f} m back, {abs(right):.0f} m {'right' if right > 0 else 'left'}")
                 return
             if self.leader_silent(now) > LEADER_LOST_RTL:
-                self.go_home("no leader to follow")
+                self.go_home("can't find the leader")
                 return
             self.set_mode(FOLLOW)
             self.next_action = now + 2
@@ -345,53 +437,77 @@ class SwarmLink:
         return self.altitude if SYSID == LEADER_ID else self.altitude - formation_spot(SYSID)[2]
 
     def build_route(self):
+        """Waypoints as (lat, lon, altitude), measured from where the leader took off."""
         lat0, lon0 = self.last_position_msg.lat / 1e7, self.last_position_msg.lon / 1e7
-        s = self.mission["size"]
-        corners = [(s, 0), (s, s), (0, s), (0, 0)]  # metres north, east of where the leader took off
-        self.mission["points"] = [offset_latlon(lat0, lon0, n, e)
-                                  for _ in range(self.mission["laps"]) for n, e in corners]
+        m = self.mission
+        if m["pattern"] == "route" and m["route"]:
+            # Same format as UAVLnQ's mission files: metres east, metres north, metres up.
+            legs = [(north, east, up) for east, north, up in m["route"]]
+        else:
+            s = m["size"]
+            legs = [(s, 0, self.altitude), (s, s, self.altitude), (0, s, self.altitude), (0, 0, self.altitude)]
+        m["points"] = [offset_latlon(lat0, lon0, n, e) + (up,) for _ in range(m["laps"]) for n, e, up in legs]
         self.wp_index = 0
 
     def leader_silent(self, now):
-        seen = self.peers.get(str(LEADER_ID), {}).get("last_seen")
+        """Seconds since we last knew where the leader was - by radio or by sensor, depending on the mission."""
+        if self.follow_by == "sensor":
+            seen = self.sensor.last_detection
+        else:
+            seen = self.peers.get(str(LEADER_ID), {}).get("last_seen")
         return now - seen if seen else 1e9
+
+    def leader_position(self):
+        if self.follow_by == "sensor":
+            if self.sensor.estimate is None:
+                return None
+            lat, lon, alt = self.sensor.estimate
+            return {"lat": lat, "lon": lon, "alt_m": alt}
+        return self.peers.get(str(LEADER_ID), {}).get("position")
 
     def follow_checks(self, now):
         silent = self.leader_silent(now)
         if silent > LEADER_LOST_RTL:
             self.go_home(f"lost the leader for {silent:.0f} s")
             return
-        leader = self.peers.get(str(LEADER_ID), {})
-        lp = leader.get("position")
+        lp = self.leader_position()
+        if self.follow_by == "sensor":
+            self.flight_note = (f"sensor sees the leader {self.sensor.range_m:.0f} m away"
+                                if silent < 1.5 else f"sensor lost the leader {silent:.0f} s ago")
+        else:
+            self.flight_note = "hears the leader by radio" if silent < 1.5 else f"no radio from the leader for {silent:.0f} s"
         if lp:
-            if lp["alt_m"] > 10:
+            if lp["alt_m"] > 5:
                 self.leader_was_high = True
-            if self.leader_was_high and lp["alt_m"] < 2:
+            if self.leader_was_high and lp["alt_m"] < 1.5:
                 self.leader_low_since = self.leader_low_since or now
                 if now - self.leader_low_since > 5:
                     self.go_home("the leader has landed")
                     return
             else:
                 self.leader_low_since = None
-            self.measure_formation(now, lp, leader.get("heading"), silent)
+            self.measure_formation(now, silent)
         self.next_action = now + 1
 
-    def measure_formation(self, now, lp, heading, silent):
-        """Formation error: metres between this drone and its spot behind the leader."""
+    def measure_formation(self, now, silent):
+        """Formation error: metres between this drone and its spot, measured against the leader's TRUE position."""
         pos = self.last_position_msg
-        if pos is None:
+        truth = read_json(os.path.join(WORLD_DIR, f"drone{LEADER_ID}.json"))
+        if pos is None or not truth:
             return
         fwd, right, _ = formation_spot(SYSID)
+        heading = self.peers.get(str(LEADER_ID), {}).get("heading")
         h = math.radians(heading or 0.0) if self.turns else 0.0
         north = fwd * math.cos(h) - right * math.sin(h)
         east = fwd * math.sin(h) + right * math.cos(h)
-        spot_lat, spot_lon = offset_latlon(lp["lat"], lp["lon"], north, east)
+        spot_lat, spot_lon = offset_latlon(truth["lat"], truth["lon"], north, east)
         self.formation_error = round(distance_m(pos.lat / 1e7, pos.lon / 1e7, spot_lat, spot_lon), 1)
         if self.csv is None:
             path = os.path.join(STATUS_DIR, f"formation-drone{SYSID}-{time.strftime('%Y%m%d_%H%M%S')}.csv")
             self.csv = open(path, "w")
-            self.csv.write("time,state,formation_error_m,leader_silent_s,alt_m\n")
-        self.csv.write(f"{now:.1f},{self.flight},{self.formation_error},{silent:.1f},{pos.relative_alt / 1000.0:.1f}\n")
+            self.csv.write("time,state,follow_by,formation_error_m,leader_silent_s,alt_m\n")
+        self.csv.write(f"{now:.1f},{self.flight},{self.follow_by},{self.formation_error},{silent:.1f},"
+                       f"{pos.relative_alt / 1000.0:.1f}\n")
         self.csv.flush()
 
     # ---------------------------------------------------------------- status for status.py
@@ -408,7 +524,10 @@ class SwarmLink:
             "mode": MODE_NAMES.get(self.mode, self.mode),
             "flight": self.flight,
             "flight_note": self.flight_note,
+            "follow_by": self.follow_by,
             "formation_error_m": self.formation_error if self.flight == "FOLLOWING" else None,
+            "sensor": {"range_m": self.sensor.range_m, "bearing_deg": self.sensor.bearing_deg,
+                       "last_detection": self.sensor.last_detection},
             "sent": self.sent,
             "send_errors": self.send_errors,
             "peers": self.peers,
@@ -425,19 +544,26 @@ class SwarmLink:
 
     def run(self):
         os.makedirs(STATUS_DIR, exist_ok=True)
+        os.makedirs(WORLD_DIR, exist_ok=True)
         print(f"drone{SYSID}: swarm link on {NODE_IP}, broadcasting to {BROADCAST}:{PEER_PORT}", flush=True)
-        next_beat = next_write = next_print = next_check = 0.0
+        next_beat = next_write = next_print = next_check = next_sense = 0.0
         while True:
             now = time.time()
             self.poll_autopilot(now)
             self.receive_from_peers(now)
-            # Every new position goes out straight away (5x a second) so followers can steer smoothly.
             if self.new_position:
-                self.send_to_peers([bytes(self.last_position_msg.get_msgbuf())])
+                self.write_world(now)
+                # Radio sharing: every new position goes out straight away (5x a second).
+                # In a sensor mission the drones keep their positions to themselves.
+                if not (self.follow_by == "sensor" and self.flight != "IDLE" and self.flight != "LANDED"):
+                    self.send_to_peers([bytes(self.last_position_msg.get_msgbuf())])
                 self.new_position = False
             if now >= next_beat:
                 self.send_to_peers([self.heartbeat_bytes()])
                 next_beat = now + 1
+            if now >= next_sense and SYSID != LEADER_ID and self.follow_by == "sensor" and self.flight in FLYING_STATES:
+                self.sense_leader(now)
+                next_sense = now + 0.2
             if now >= next_check:
                 self.check_mission()
                 next_check = now + 1
