@@ -8,6 +8,7 @@ services:
     volumes:
       - runs:/data
       - ./network:/opt/network:ro
+      - ./uavlnq/mission:/opt/uavlnq/mission:ro
     command: ["python3", "-u", "/opt/network/gcs_monitor.py"]
     restart: "no"
     networks:
