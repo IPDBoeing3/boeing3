@@ -1,6 +1,6 @@
 # boeing3: UAV swarm cyber testbed
 
-A software-only testbed for drone swarms, sponsored by Boeing. Simulated ArduPilot drones fly as a swarm in Docker. They talk to each other over UAVLnQ's ns-3 Wi-Fi mesh, so the radio between them can be measured and, later, attacked. Everything runs the same way on Windows, Mac and Linux.
+A software-only testbed for drone swarms, sponsored by Boeing. Simulated ArduPilot drones fly as a swarm inside Docker. They talk to each other over UAVLnQ's ns-3 Wi-Fi mesh, so the radio between them can be measured and, later, attacked. Everything runs the same way on Windows, Mac and Linux.
 
 ```
                          boeing3_net  172.28.0.0/24
@@ -13,42 +13,180 @@ A software-only testbed for drone swarms, sponsored by Boeing. Simulated ArduPil
         QGroundControl on your laptop shows every drone on the map
 ```
 
-## Quick start
+---
 
-You need Docker (Docker Desktop on Windows/Mac, Docker Engine on Linux). QGroundControl is optional, for the map.
+## Getting started (first time)
+
+Do these once, in order. All commands run from a terminal:
+- **Mac:** Terminal
+- **Linux:** any terminal
+- **Windows:** **Git Bash**, which comes with Git for Windows
+
+**1. Install the tools**
+
+- **Docker Desktop** (Windows or Mac) from docker.com, or Docker Engine on Linux. Open it and wait until it says it's running. In **Settings → Resources**, give it at least **8 GB of memory and 4 CPUs**.
+- **Git** from git-scm.com. Already installed on Mac and Linux.
+- **QGroundControl** from qgroundcontrol.com. This is the map that shows the drones. Optional, but it's the best way to see the swarm.
+
+**2. Check Docker works**
 
 ```bash
-docker compose build base                                                     # team base image, once (6-30 min)
-docker compose -f docker-compose.yml -f docker-compose.uavlnq.yml build uavlnq  # UAVLnQ + ns-3 image, once (15-30 min)
-
-bash network/swarm.sh up 3        # ground control + 3 drones (give them about 60 s for GPS)
-bash network/swarm.sh start       # fly a mission; watch it in QGroundControl
-bash network/swarm.sh watch       # live table of what every drone is doing
-bash network/swarm.sh down        # stop everything
+docker run --rm hello-world
 ```
 
-To run the whole narrated demo in one go: `bash network/swarm.sh demo`. Every command is described in [network/README.md](network/README.md).
+You should see "Hello from Docker!".
 
-## What's in this repo
+**3. Get the code**
 
-| Path | What it is |
+```bash
+git clone https://github.com/IPDBoeing3/boeing3.git
+cd boeing3
+```
+
+The repo is private. If Git asks for a password, use a GitHub **personal access token** (GitHub → Settings → Developer settings → Personal access tokens), not your GitHub password.
+
+**4. Build the team base image** (6–30 minutes, only once)
+
+```bash
+docker compose build base
+```
+
+It's done when you see `Image boeing3-base:local Built`. This image has the ArduPilot drone simulator and all the Python tools.
+
+**5. Build the UAVLnQ image** (15–30 minutes, only once)
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.uavlnq.yml build uavlnq
+```
+
+It's done when you see `Image boeing3-uavlnq:local Built`. This adds ns-3 and UAVLnQ, including the swarm's radio.
+
+**6. Start the swarm**
+
+Open QGroundControl first, then run:
+
+```bash
+bash network/swarm.sh up 3
+```
+
+Wait about 60 seconds. QGroundControl should show **Vehicle 1, 2 and 3** over Blacksburg. Click **Ok** on the firmware popup, which is harmless.
+
+**7. Fly**
+
+```bash
+bash network/swarm.sh start
+bash network/swarm.sh watch
+```
+
+The drones take off. The leader flies a square, and the other two follow it in a V. `watch` shows a live table; press Ctrl+C to stop watching (the drones keep flying).
+
+**8. Stop everything**
+
+```bash
+bash network/swarm.sh down
+```
+
+After the first time, you only need steps 6–8. **Don't press** QGroundControl's Arm, Takeoff or Start buttons. The swarm is flown by `swarm.sh`, and QGroundControl is just the screen. Its **Land** and **Return** buttons are safe.
+
+---
+
+## Demo commands
+
+| Command | What it shows |
 |---|---|
-| `Dockerfile`, `docker-compose.yml`, `requirements.txt`, `constraints.txt`, `verify.py` | The shared base image: Ubuntu 22.04, ArduCopter SITL, MAVProxy, pymavlink, tshark, tc/netem (task 1.4.1) |
-| `docker-compose.swarm-preview.yml` | An early preview of one container per drone (kept for reference) |
-| `docker-compose.uavlnq.yml` | Builds the UAVLnQ image: the base image plus ns-3 and UAVLnQ (task 1.4.2) |
-| `docker-compose.network.yml` | The ground control container for the swarm |
-| `network/` | **The swarm**: `swarm.sh` (the one command), each drone's companion computer, missions, status tools |
-| `uavlnq/` | UAVLnQ, with our changes: no display needed, Docker support, and `scratch/swarm-air` (the ns-3 radio for the swarm) |
-| `docs/sprint1/` | Sprint 1 code review and architecture diagram |
+| `bash network/swarm.sh demo` | The whole demo by itself, narrated on screen, in about 10 minutes: the swarm starts, a drone is added and removed, UAVLnQ's mission, then sensor following |
+| `bash network/swarm.sh up 3` | Ground control and 3 drones on the ground |
+| `bash network/swarm.sh add` | Adds the next drone (drone 4, 5, …). It joins the network and becomes a follower in the next mission. |
+| `bash network/swarm.sh remove` | Removes the highest-numbered drone (or `remove 3` for drone 3) |
+| `bash network/swarm.sh size 6` | Grows or shrinks the swarm to exactly 6 drones |
+| `bash network/swarm.sh missions` | Lists the missions you can fly |
+| `bash network/swarm.sh start` | Flies the default mission, `square`: the leader flies a 100 m square and the followers hold a V by radio |
+| `bash network/swarm.sh start uavlnq` | The leader flies UAVLnQ's own route (`uavlnq/mission/mission-drone-1.pln`) |
+| `bash network/swarm.sh start sensor-follow` | The leader sends nothing; the followers find it with a simulated onboard sensor |
+| `bash network/swarm.sh watch` | Live table: each drone's flight state, mode, height and formation error |
+| `bash network/swarm.sh land` | Stops the mission; every drone flies home and lands |
+
+Tip: to have a 4th drone fly as a follower, run `add` and wait about 60 s **before** `start`.
+
+## Sprint 2 network commands
+
+| Command | What it does |
+|---|---|
+| `bash network/swarm.sh status` | Table of who hears whom: ground control ↔ each drone, and every pair of drones |
+| `bash network/swarm.sh check` | Runs every network test (hearing, messages, ping, capture, cutting a link, removing and adding a drone) and prints PASS/FAIL |
+| `bash network/swarm.sh ping` | Every device pings every other device |
+| `bash network/swarm.sh capture 20` | Records 20 seconds of network traffic; open the saved `.pcap` in Wireshark |
+| `bash network/swarm.sh link-off 3` | Cuts drone 3's radio (100% packet loss); `link-on 3` gives it back |
+| `bash network/swarm.sh logs drone1` | Follows one container's log (`gcs`, `air`, `drone1`, `drone2`, …) |
+
+To use the plain Docker network instead of the ns-3 radio: `RADIO=direct bash network/swarm.sh up 3`.
+
+---
+
+## What each file does
+
+### Top level: the team's shared setup
+
+| File | What it does |
+|---|---|
+| `Dockerfile` | Builds the team base image in stages: Ubuntu 22.04, the ArduCopter simulator (Copter 4.7.0), and a pinned Python environment. Every container in the testbed starts from this image. |
+| `docker-compose.yml` | Defines the `base` service, the shared network `boeing3_net` (172.28.0.0/24, with fixed addresses for ground control and drones) and the `boeing3_runs` volume where runs are saved. All the other compose files build on this one. |
+| `requirements.txt` / `constraints.txt` | The Python packages the base image installs, and the exact versions that were installed. Pinning them means everyone gets identical results. |
+| `verify.py` | Checks that the image is built correctly (`boeing3-verify --build`, `--runtime`, `--smoke`, `--all`). It fails the build if a package is missing or the wrong version. |
+| `.dockerignore` | Keeps the base image build small by only sending the files it needs. |
+| `docker-compose.swarm-preview.yml` | An early preview of one container per drone. Kept for reference; the working swarm is in `network/`. |
+| `docker-compose.uavlnq.yml` | Builds the UAVLnQ image (the base image plus ns-3, UAVLnQ's Python 3.9 tools, and the swarm radio). It can also run UAVLnQ's original 3-drone mission by itself. |
+| `docker-compose.network.yml` | The ground control container for the swarm, plus a `capture` tool that records network traffic. The drone and air containers are started by `swarm.sh`. |
+
+### `network/`: the swarm
+
+| File | What it does |
+|---|---|
+| `swarm.sh` | The one command for everything: start and stop the swarm, add or remove drones, fly missions, run tests and the demo. It creates each drone container itself, working out its address, ID and start point from its number. |
+| `swarm_link.py` | Each drone's "companion computer", running next to its autopilot. It shares the drone's position over the radio and flies the mission: the leader flies the route, and the followers use ArduPilot's Follow mode, steered by radio or by a simulated onboard sensor. |
+| `drone.sh` | Starts one drone inside its container: the ArduPilot simulator plus `swarm_link.py`. It also sends a copy of the drone's data to QGroundControl on your laptop. |
+| `gcs_monitor.py` | Ground control. It listens for every drone's heartbeat and records which ones it can hear and from which address. |
+| `status.py` | Turns everyone's status files into the tables you see in `status` and `watch`, and checks the pass/fail rules used by `check` and `demo`. |
+| `capture.sh` | Records network traffic with tcpdump and lists which devices were heard. The saved `.pcap` opens in Wireshark. |
+| `missions.json` | The missions you can fly (`square`, `uavlnq`, `sensor-follow`). To add one, add an entry here. |
+| `README.md` | Detailed notes: addresses and ports, how the ns-3 radio and the sensor work, formation spots, and what `check` tests. |
+
+### `uavlnq/`: UAVLnQ, with our changes
+
+| File | What it does |
+|---|---|
+| `scratch/swarm-air/main.cc` | **The swarm's radio.** UAVLnQ's ns-3 Wi-Fi mesh, adapted to carry messages between the drone containers. A message only arrives if the simulated Wi-Fi delivers it, and each drone's ns-3 node sits where the drone really is, so distance matters. |
+| `scratch/swarm-air/CMakeLists.txt` | Tells ns-3 how to build the swarm radio program. |
+| `scratch/3-Leader-Follower-Drone-Mesh/` | UAVLnQ's original ns-3 mesh, where the leader's orders are sent at 20, 30 and 40 seconds. Used by UAVLnQ's own run. |
+| `scratch/3-Leader-Follower-Drone-Mesh-with-attacker/` | The same mesh with UAVLnQ's attacker node. This is the starting point for our attack work. |
+| `scratch/Multi-Leader-Follower-Drone-Mesh/` and `scratch/multihop-*` | UAVLnQ's other ns-3 examples, kept for reference. |
+| `docker/Dockerfile` | Builds the UAVLnQ image on top of the team base image: ns-3.44, UAVLnQ's mesh programs, the swarm radio and a Python 3.9 environment (UAVLnQ's DroneKit needs 3.9). |
+| `docker/run_uavlnq.sh` | Runs UAVLnQ's original 3-drone mission inside one container, in a fresh run folder, with no screen needed. |
+| `connect.py` | UAVLnQ's controller: it connects to the drones, starts ns-3 and flies the waypoints that ns-3 delivers. We changed it so it runs without a screen and stops by itself when the mission ends (task 1.5.6). |
+| `Mavlink-NS3-Parser.py` | Receives the leader's orders from ns-3 and writes them into each follower's mission file. |
+| `mission_commands.py` | The building blocks UAVLnQ's drones fly with: move to a waypoint, wait, return home, land. |
+| `mission/mission-drone-1.pln` | UAVLnQ's leader route (`drone,east,north,up` in metres). Our `uavlnq` mission reads it too. |
+| `drones_config.json` | Ports and the ns-3 settings for UAVLnQ's own run. |
+| `tools/setup_uavlnq.sh`, `.devcontainer/` | The Sprint 1 setup for running UAVLnQ in a Codespace without Docker. |
+| `docs/` | The Sprint 1 code review and architecture diagram, plus evidence from the first UAVLnQ run in Docker. |
+
+### `docs/sprint1/`
+
+| File | What it does |
+|---|---|
+| `codeReview.md` | The Sprint 1 code review of UAVLnQ: 29 findings and how each one is being handled. |
+| `uavlnq-architecture.png` | The UAVLnQ architecture diagram with the files behind each part. |
+
+---
 
 ## Where things stand
 
 - **Done.**
   - Shared Docker image.
-  - UAVLnQ running in Docker.
-  - A drone swarm (leader plus any number of followers, added or removed with one command) flying UAVLnQ's mission over UAVLnQ's ns-3 mesh.
-  - Followers that find the leader by radio or by a simulated onboard sensor.
-  - Network tests (`swarm.sh check`).
+  - UAVLnQ in Docker.
+  - A drone swarm (leader plus any number of followers, added and removed with one command) flying UAVLnQ's mission over UAVLnQ's ns-3 mesh.
+  - Followers that find the leader by radio or by onboard sensor.
+  - Network tests.
 - **Next.**
   - UAVLnQ's attacks inside the ns-3 mesh.
   - Ground control in the mesh.
