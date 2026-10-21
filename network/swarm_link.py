@@ -14,6 +14,11 @@ SYSID = int(os.environ["SYSID"])
 NODE_IP = os.environ.get("NODE_IP", f"172.28.0.{10 + SYSID}")
 SUBNET_PREFIX = os.environ.get("SUBNET_PREFIX", "172.28.0.")
 BROADCAST = os.environ.get("BROADCAST", SUBNET_PREFIX + "255")
+# RADIO=direct: drones broadcast straight to each other over the Docker network (a perfect link).
+# RADIO=ns3:    every message goes through UAVLnQ's ns-3 Wi-Fi mesh in the "air" container, which only
+#               delivers it if the simulated radio gets it there.
+RADIO = os.environ.get("RADIO", "direct")
+AIR_IP = os.environ.get("AIR_IP", SUBNET_PREFIX + "100")
 PEER_PORT = int(os.environ.get("PEER_PORT", "15000"))
 SITL_LINK = os.environ.get("SITL_LINK", "udpin:127.0.0.1:14560")
 STATUS_DIR = os.environ.get("STATUS_DIR", "/data/network")
@@ -209,6 +214,8 @@ class SwarmLink:
     def write_world(self, now):
         """Our true position, for the simulator's world model (the part a real sensor would be looking at)."""
         pos = self.last_position_msg
+        if pos.lat == 0 and pos.lon == 0:
+            return  # no GPS fix yet, so there is no real position to share
         write_json(os.path.join(WORLD_DIR, f"drone{SYSID}.json"), {
             "t": now, "lat": pos.lat / 1e7, "lon": pos.lon / 1e7, "rel_alt": pos.relative_alt / 1000.0,
             "alt_amsl": pos.alt / 1000.0})
@@ -223,9 +230,10 @@ class SwarmLink:
         return bytes(data)
 
     def send_to_peers(self, packets):
+        target = (AIR_IP, PEER_PORT) if RADIO == "ns3" else (BROADCAST, PEER_PORT)
         for data in packets:
             try:
-                self.sock.sendto(data, (BROADCAST, PEER_PORT))
+                self.sock.sendto(data, target)
                 self.sent += 1
             except OSError:
                 # A cut-off radio (link-off) makes sends fail; that is expected, so just count it.
@@ -237,13 +245,15 @@ class SwarmLink:
                 data, addr = self.sock.recvfrom(4096)
             except (BlockingIOError, OSError):
                 break
+            if RADIO == "ns3" and addr[0] != AIR_IP:
+                continue  # with the ns-3 radio, only what comes through the air counts
             for msg in self.parser.parse_buffer(data) or []:
                 if msg.get_type() == "BAD_DATA":
                     continue
                 src = msg.get_srcSystem()
                 if src == SYSID:
                     continue  # our own broadcast coming back
-                peer = self.peers.setdefault(str(src), {"ip": addr[0], "messages": 0, "last_seen": None,
+                peer = self.peers.setdefault(str(src), {"ip": f"{SUBNET_PREFIX}{10 + src}", "messages": 0, "last_seen": None,
                                                         "position": None, "heading": None})
                 peer["messages"] += 1
                 peer["last_seen"] = now
@@ -525,6 +535,7 @@ class SwarmLink:
             "flight": self.flight,
             "flight_note": self.flight_note,
             "follow_by": self.follow_by,
+            "radio": RADIO,
             "formation_error_m": self.formation_error if self.flight == "FOLLOWING" else None,
             "sensor": {"range_m": self.sensor.range_m, "bearing_deg": self.sensor.bearing_deg,
                        "last_detection": self.sensor.last_detection},
@@ -545,7 +556,8 @@ class SwarmLink:
     def run(self):
         os.makedirs(STATUS_DIR, exist_ok=True)
         os.makedirs(WORLD_DIR, exist_ok=True)
-        print(f"drone{SYSID}: swarm link on {NODE_IP}, broadcasting to {BROADCAST}:{PEER_PORT}", flush=True)
+        radio = f"UAVLnQ's ns-3 Wi-Fi mesh at {AIR_IP}" if RADIO == "ns3" else f"direct broadcast to {BROADCAST}"
+        print(f"drone{SYSID}: swarm link on {NODE_IP}, radio: {radio}, port {PEER_PORT}", flush=True)
         next_beat = next_write = next_print = next_check = next_sense = 0.0
         while True:
             now = time.time()
