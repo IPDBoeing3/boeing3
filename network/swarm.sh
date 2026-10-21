@@ -16,6 +16,7 @@
 #   bash network/swarm.sh capture [S]    record S seconds of network traffic with tcpdump (default 20)
 #   bash network/swarm.sh check          run the network tests and print PASS/FAIL
 #   bash network/swarm.sh logs [NAME]    follow one container's log (gcs, drone1, drone2, ...)
+#   bash network/swarm.sh demo           run the whole demo by itself, narrated on screen (about 10 minutes)
 #   bash network/swarm.sh down           stop everything
 #
 # Drones join and leave while a mission is flying: a new drone takes off and finds its place in the V.
@@ -104,7 +105,18 @@ if action == "start":
     missions = json.load(open("/opt/network/missions.json"))
     if name not in missions:
         sys.exit(f"No mission called '{name}'. Choose one of: {', '.join(missions)}")
-    state = {"active": True, "name": name, "params": missions[name], "started": time.strftime("%H:%M:%S")}
+    params = dict(missions[name])
+    if params.get("route_file"):
+        # Same format as UAVLnQ's mission files: drone,east,north,up - the leader's lines are drone 1.
+        try:
+            lines = open(params["route_file"]).read().split()
+        except OSError:
+            sys.exit(f"Can't read {params['route_file']}. Is the uavlnq submodule checked out? "
+                     "Run: git submodule update --init uavlnq")
+        params["route"] = [[float(v) for v in ln.split(",")[1:4]] for ln in lines if ln.split(",")[0] == "1"]
+        if not params["route"]:
+            sys.exit(f"No waypoints for drone 1 in {params['route_file']}")
+    state = {"active": True, "name": name, "params": params, "started": time.strftime("%H:%M:%S")}
 else:
     try:
         state = json.load(open(path))
@@ -249,6 +261,71 @@ cmd_down() {
     "${DC[@]}" down --remove-orphans
 }
 
+# ---------------------------------------------------------------- the demo
+BANNER=""
+
+refresh() {
+    clear
+    printf '%s\n\n' "$BANNER"
+    in_gcs python3 /opt/network/status.py --flight
+}
+
+# Show the live table for a number of seconds.
+show_for() {
+    local end=$((SECONDS + $1))
+    while (( SECONDS < end )); do refresh; sleep 3; done
+}
+
+# Show the live table until a status.py check passes (or the time runs out).
+show_until() {
+    local end=$((SECONDS + $1)); shift
+    while (( SECONDS < end )); do
+        refresh
+        in_gcs python3 /opt/network/status.py "$@" && return 0
+        sleep 3
+    done
+    return 1
+}
+
+part() {
+    BANNER="$(printf '==================================================================\n  %s\n  %s\n==================================================================' "$1" "$2")"
+    refresh
+}
+
+cmd_demo() {
+    part "PART 1 of 4  -  The swarm starts" \
+         "Ground control and 3 drones start on the ground and find each other over the network."
+    cmd_size 3 > /dev/null || return 1
+    if [[ -n "$(in_gcs python3 -c 'import json; print(json.load(open("/data/network/mission.json")).get("active") or "")' 2> /dev/null)" ]]; then
+        set_mission stop "demo restarting" > /dev/null
+    fi
+    show_until 300 --done
+    show_until 240 --ready 3 || { echo "The drones did not get GPS in time. Check: bash network/swarm.sh logs drone1"; return 1; }
+    show_for 5
+
+    part "PART 2 of 4  -  Adding and removing a drone" \
+         "One command adds drone 4: its container starts and it joins the network. Then it is removed."
+    cmd_add 4 > /dev/null
+    show_until 120 --ready 4
+    show_for 8
+    BANNER="$BANNER
+  ...removing drone 4"
+    cmd_remove 4 > /dev/null
+    show_for 10
+
+    part "PART 3 of 4  -  UAVLnQ's mission" \
+         "The leader flies the route from uavlnq/mission/mission-drone-1.pln. The followers hear its position by radio and hold a V."
+    cmd_start uavlnq > /dev/null || return 1
+    show_until 600 --done
+
+    part "PART 4 of 4  -  Followers sense the leader" \
+         "The leader sends nothing. Each follower finds it with an onboard sensor (distance + direction, 150 m range) and follows."
+    cmd_start sensor-follow > /dev/null || return 1
+    show_until 600 --done
+
+    part "DEMO COMPLETE" "Every drone has landed. Run 'bash network/swarm.sh down' to stop the swarm."
+}
+
 cmd_check() {
     local results=() stamp
     run_test() {
@@ -303,6 +380,7 @@ case "${1:-}" in
     capture)   cmd_capture "${2:-20}" ;;
     check)     cmd_check ;;
     logs)      cmd_logs "${2:-gcs}" ;;
+    demo)      cmd_demo ;;
     down)      cmd_down ;;
-    *)         sed -n '2,23p' "$0"; exit 2 ;;
+    *)         sed -n '2,24p' "$0"; exit 2 ;;
 esac

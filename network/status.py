@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sprint 2 network: shows who hears whom and checks the pass rules (ground control hears every drone, every drone pair talks)."""
+"""Shows who hears whom on the swarm network, what each drone is doing, and checks the pass rules."""
 import argparse
 import json
 import os
@@ -73,22 +73,45 @@ def flight_table():
     now = time.time()
     mission = load("mission") or {}
     if mission.get("active"):
-        head = f"mission: '{mission.get('name')}' running"
+        how = (mission.get("params") or {}).get("follow_by", "radio")
+        head = f"mission: '{mission.get('name')}' running  (followers find the leader by {how})"
     elif mission.get("name"):
         head = f"mission: none running (last: '{mission.get('name')}', {mission.get('reason', 'stopped')})"
     else:
         head = "mission: none started yet - run: bash network/swarm.sh start"
     lines = [head, f"{'':7} {'flight':12} {'mode':9} {'armed':5} {'alt m':>6} {'formation err m':>15}  note"]
-    for path in sorted(p for p in os.listdir(STATUS_DIR) if p.startswith("drone") and p.endswith(".json")):
-        doc = load(path[:-5])
-        if not fresh(doc, now):
-            continue
+    for doc in live_drones(now):
         alt = (doc.get("position") or {}).get("alt_m")
         err = doc.get("formation_error_m")
         lines.append(f"{doc['node']:7} {doc.get('flight', '-'):12} {str(doc.get('mode', '-')):9} "
                      f"{'yes' if doc.get('armed') else 'no':5} {('%.1f' % alt) if alt is not None else '-':>6} "
                      f"{('%.1f' % err) if err is not None else '-':>15}  {doc.get('flight_note', '')}")
     return "\n".join(lines)
+
+
+def live_drones(now):
+    """Status of every drone that is running right now, in number order."""
+    docs = []
+    for path in os.listdir(STATUS_DIR):
+        if path.startswith("drone") and path.endswith(".json"):
+            doc = load(path[:-5])
+            if fresh(doc, now):
+                docs.append(doc)
+    return sorted(docs, key=lambda d: d.get("sysid", 0))
+
+
+def swarm_ready(count):
+    """At least `count` drones are on the ground with GPS and nothing in progress."""
+    ready = [d for d in live_drones(time.time())
+             if d.get("autopilot") == "OK" and d.get("gps_fix", 0) >= 3 and d.get("flight") in ("IDLE", "LANDED")]
+    return len(ready) >= count
+
+
+def mission_done():
+    """No mission running and every drone back on the ground."""
+    mission = load("mission") or {}
+    drones = live_drones(time.time())
+    return not mission.get("active") and all(d.get("flight") in ("IDLE", "LANDED") and not d.get("armed") for d in drones)
 
 
 def ids_arg(text):
@@ -102,11 +125,17 @@ def main():
     ap.add_argument("--check", choices=["gcs", "peers", "all"], default="all")
     ap.add_argument("--wait", type=float, default=0, help="keep checking for up to this many seconds")
     ap.add_argument("--flight", action="store_true", help="show what each drone is doing in the air")
+    ap.add_argument("--ready", type=int, metavar="N", help="exit 0 once N drones are on the ground with GPS")
+    ap.add_argument("--done", action="store_true", help="exit 0 once no mission is running and all drones have landed")
     args = ap.parse_args()
 
     if args.flight:
         print(flight_table())
         return 0
+    if args.ready is not None:
+        return 0 if swarm_ready(args.ready) else 1
+    if args.done:
+        return 0 if mission_done() else 1
 
     expect = args.expect
     if expect is None:
