@@ -89,22 +89,53 @@ class OnboardSensor:
     ever sees that measurement, never the leader's true position, and the leader sends nothing over the radio.
     """
 
+    # Weight of each new reading (0-1): lower is steadier but slower to react.
+    SENSOR_SMOOTH_ALPHA = 0.25
+    # Min travel before heading is recomputed, so a hovering leader doesn't spin the followers.
+    LEADER_HEADING_MIN_MOVE_M = 1.0
+
     def __init__(self):
         self.last_detection = None
         self.range_m = None
         self.bearing_deg = None
-        self.estimate = None   # (lat, lon, relative alt m) of the leader, as measured
+        self.estimate = None   # (lat, lon, relative alt m) of the leader, smoothed
+        self.smoothed = None   # running average of measured (lat, lon, alt)
+        self.heading = None    # leader's travel direction, degrees from north; None until it moves
+        self.heading_from = None  # (lat, lon) where heading was last computed
         self.velocity = (0.0, 0.0, 0.0)
         self.prev = None
+
+    def reset_track(self):
+        """Drop the smoothed track so a returning leader isn't tracked from a stale position."""
+        self.smoothed = self.heading = self.heading_from = None
+
+    def update_heading(self):
+        lat, lon = self.smoothed[0], self.smoothed[1]
+        if self.heading_from is None:
+            self.heading_from = (lat, lon)
+            return
+        dn, de = north_east_m(self.heading_from[0], self.heading_from[1], lat, lon)
+        if math.hypot(dn, de) <= self.LEADER_HEADING_MIN_MOVE_M:
+            return
+        travel = math.degrees(math.atan2(de, dn)) % 360
+        if self.heading is None:
+            self.heading = travel
+        else:
+            # Turn the short way round: 350 -> 10 is +20, not -340.
+            turn = (travel - self.heading + 180) % 360 - 180
+            self.heading = (self.heading + self.SENSOR_SMOOTH_ALPHA * turn) % 360
+        self.heading_from = (lat, lon)
 
     def measure(self, own, now):
         truth = read_json(os.path.join(WORLD_DIR, f"drone{LEADER_ID}.json"))
         if own is None or not truth or now - truth.get("t", 0) > 1.0:
+            self.reset_track()
             return None  # leader not in the world (removed) or not moving yet
         my_lat, my_lon, my_alt = own.lat / 1e7, own.lon / 1e7, own.relative_alt / 1000.0
         dn, de = north_east_m(my_lat, my_lon, truth["lat"], truth["lon"])
         du = truth["rel_alt"] - my_alt
         if math.sqrt(dn * dn + de * de + du * du) > SENSOR_RANGE:
+            self.reset_track()
             return None  # out of range: the sensor simply sees nothing
         rng = math.hypot(dn, de) * (1 + random.gauss(0, 0.01)) + random.gauss(0, 0.3)
         bearing = math.atan2(de, dn) + math.radians(random.gauss(0, 1.0))
@@ -118,7 +149,14 @@ class OnboardSensor:
             raw = (vn / dt, ve / dt, (alt - self.prev[2]) / dt)
             self.velocity = tuple(0.7 * v + 0.3 * r for v, r in zip(self.velocity, raw))
         self.prev = (lat, lon, alt, now)
-        self.estimate = (lat, lon, alt)
+        # Filter noise before the autopilot sees it, like a real sensor's tracker.
+        if self.smoothed is None:
+            self.smoothed = (lat, lon, alt)
+        else:
+            a = self.SENSOR_SMOOTH_ALPHA
+            self.smoothed = tuple(a * m + (1 - a) * s for m, s in zip((lat, lon, alt), self.smoothed))
+        self.update_heading()
+        self.estimate = self.smoothed
         self.range_m, self.bearing_deg = rng, math.degrees(bearing) % 360
         self.last_detection = now
         return self.estimate
@@ -272,10 +310,12 @@ class SwarmLink:
         lat, lon, alt = est
         own = self.last_position_msg
         vn, ve, vu = self.sensor.velocity
+        # Send the leader's travel heading so Follow mode (FOLL_YAW_BEHAVE 2) yaws to match; 65535 = unknown.
+        hdg = 65535 if self.sensor.heading is None else int(round(self.sensor.heading * 100)) % 36000
         msg = self.sensor_encoder.global_position_int_encode(
             int(now * 1000) % 2**32, int(lat * 1e7), int(lon * 1e7),
             int(own.alt + (alt - own.relative_alt / 1000.0) * 1000), int(alt * 1000),
-            int(vn * 100), int(ve * 100), int(-vu * 100), 65535)
+            int(vn * 100), int(ve * 100), int(-vu * 100), hdg)
         data = msg.pack(self.sensor_encoder)
         self.sensor_encoder.seq = (self.sensor_encoder.seq + 1) % 256
         self.sitl.write(data)

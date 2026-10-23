@@ -16,7 +16,7 @@
 #   bash network/swarm.sh capture [S]    record S seconds of network traffic with tcpdump (default 20)
 #   bash network/swarm.sh check          run the network tests and print PASS/FAIL
 #   bash network/swarm.sh logs [NAME]    follow one container's log (gcs, air, drone1, drone2, ...)
-#   bash network/swarm.sh demo           run the whole demo by itself, narrated on screen (about 10 minutes)
+#   bash network/swarm.sh demo           run the whole demo by itself
 #   bash network/swarm.sh down           stop everything
 #
 # The radio between the drones is UAVLnQ's ns-3 Wi-Fi mesh, running in an "air" container built from the
