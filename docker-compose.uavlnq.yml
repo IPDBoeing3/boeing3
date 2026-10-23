@@ -1,0 +1,23 @@
+services:
+  uavlnq:
+    image: ${BOEING3_UAVLNQ_IMAGE:-boeing3-uavlnq:local}
+    profiles: ["uavlnq"]
+    build:
+      context: ./uavlnq
+      dockerfile: docker/Dockerfile
+      args:
+        BOEING3_BASE_IMAGE: ${BOEING3_BASE_IMAGE:-boeing3-base:local}
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    stdin_open: true
+    tty: true
+    working_dir: /workspace/uavlnq
+    volumes:
+      - ./uavlnq:/workspace/uavlnq
+      - runs:/data
+    command: ["bash", "docker/run_uavlnq.sh"]
+    networks:
+      - swarmnet

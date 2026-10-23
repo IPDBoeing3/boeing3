@@ -1,0 +1,70 @@
+# boeing3 - shared base container (Sprint 1, task 1.4.1)
+#
+#   docker compose pull base      # if BOEING3_BASE_IMAGE points at the registry
+#   docker compose build base     # or build it locally (15-30 min the first time)
+#   docker compose run --rm base boeing3-verify --all
+#   docker compose run --rm base  # interactive shell as user `testbed`
+#
+# Optional settings go in a `.env` file next to this one:
+#   BOEING3_BASE_IMAGE=ghcr.io/ipdboeing3/boeing3-base:sprint1
+#   TESTBED_UID=1001   TESTBED_GID=1001      (only if `id -u` on your host is not 1000)
+#   BASE_IMAGE=ubuntu:22.04@sha256:<digest>   (pin the OS layer exactly when building)
+
+name: boeing3
+
+services:
+  base:
+    image: ${BOEING3_BASE_IMAGE:-boeing3-base:local}
+    # Only started when named explicitly (`docker compose run/build/pull base`),
+    # so a plain `docker compose up` in later sprints does not leave an idle shell.
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: base
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:-ubuntu:22.04}
+        TESTBED_UID: ${TESTBED_UID:-1000}
+        TESTBED_GID: ${TESTBED_GID:-1000}
+    # NET_ADMIN: tc/netem and (because of how Ubuntu packages dumpcap) packet
+    # capture. NET_RAW: packet capture, ping. Both stay inside this container's
+    # own network namespace; nothing here is `privileged` and the host network
+    # is never used.
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    stdin_open: true
+    tty: true
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - runs:/data
+    networks:
+      - swarmnet
+
+# One user-defined bridge for the whole testbed, with a FIXED subnet so later
+# services can be given predictable addresses (tasks 2.2.2, 4.1.6).
+#
+#   172.28.0.1        bridge gateway (Docker)
+#   172.28.0.10       ground control
+#   172.28.0.11-.99   drones: drone N -> 172.28.0.(10+N), MAVLink sysid N
+#   172.28.0.100-.199 infrastructure given fixed addresses, if any ever need one
+#   172.28.0.192-.254 left to Docker for services without a fixed address
+#                     (database, Ollama, this `base` shell); reach those by name
+#
+# If `docker compose up` reports "Pool overlaps with other one on this address
+# space", another Docker network on that machine already uses 172.28.0.0/24:
+# remove it (`docker network ls`) rather than changing the plan per laptop.
+networks:
+  swarmnet:
+    name: boeing3_net
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+          gateway: 172.28.0.1
+          ip_range: 172.28.0.192/26
+
+volumes:
+  runs:
+    name: boeing3_runs

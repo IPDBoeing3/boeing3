@@ -1,0 +1,30 @@
+services:
+  gcs:
+    image: ${BOEING3_BASE_IMAGE:-boeing3-base:local}
+    profiles: ["network"]
+    hostname: gcs
+    cap_add: [NET_ADMIN, NET_RAW]
+    environment: { NODE_IP: "172.28.0.10" }
+    volumes:
+      - runs:/data
+      - ./network:/opt/network:ro
+      - ./uavlnq/mission:/opt/uavlnq/mission:ro
+    command: ["python3", "-u", "/opt/network/gcs_monitor.py"]
+    restart: "no"
+    networks:
+      swarmnet:
+        ipv4_address: 172.28.0.10
+
+  capture:
+    image: ${BOEING3_BASE_IMAGE:-boeing3-base:local}
+    profiles: ["capture"]
+    network_mode: host
+    user: root
+    cap_add: [NET_ADMIN, NET_RAW]
+    environment:
+      CAPTURE_SECONDS: ${CAPTURE_SECONDS:-20}
+      EXPECT_IPS: ${EXPECT_IPS:-172.28.0.10 172.28.0.11 172.28.0.12 172.28.0.13}
+    volumes:
+      - runs:/data
+      - ./network:/opt/network:ro
+    command: ["bash", "/opt/network/capture.sh"]

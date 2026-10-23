@@ -1,0 +1,30 @@
+{
+  "square": {
+    "description": "Leader flies a 100 m square; followers hold a V, hearing the leader by radio",
+    "pattern": "square",
+    "size_m": 100,
+    "laps": 2,
+    "altitude_m": 20,
+    "speed_ms": 5,
+    "follow_by": "radio",
+    "formation_turns": false
+  },
+  "uavlnq": {
+    "description": "Leader flies UAVLnQ's route (uavlnq/mission/mission-drone-1.pln); followers hold a V by radio",
+    "pattern": "route",
+    "route_file": "/opt/uavlnq/mission/mission-drone-1.pln",
+    "laps": 2,
+    "altitude_m": 10,
+    "speed_ms": 4,
+    "follow_by": "radio"
+  },
+  "sensor-follow": {
+    "description": "Leader flies an 80 m square and sends nothing; followers find it with onboard sensors",
+    "pattern": "square",
+    "size_m": 80,
+    "laps": 1,
+    "altitude_m": 20,
+    "speed_ms": 4,
+    "follow_by": "sensor"
+  }
+}
