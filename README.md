@@ -20,7 +20,19 @@ A software-only testbed for drone swarms, sponsored by Boeing. Simulated ArduPil
 Do these once, in order. All commands run from a terminal:
 - **Mac:** Terminal
 - **Linux:** any terminal
-- **Windows:** **Git Bash**, which comes with Git for Windows
+- **Windows:** an Ubuntu **WSL 2** terminal, with Docker Desktop's WSL integration enabled for that distribution.
+
+For an existing Windows checkout, open WSL and `cd` to its `/mnt/c/...` path.
+For a new checkout, prefer `~/src/boeing3` inside WSL for faster bind mounts
+([Docker's WSL guidance](https://docs.docker.com/desktop/features/wsl/best-practices/)).
+Run `docker version` and `docker compose version` there before building: the
+first command must show both a client and a server. Do not install a second
+Docker daemon inside Ubuntu when using Docker Desktop integration.
+
+Shell scripts and Python entrypoints must use LF line endings. This repository's
+`.gitattributes` enforces them for new checkouts. In an existing checkout, errors
+such as `$'\r': command not found` or `python3\r: No such file or directory`
+mean the affected files still have CRLF endings; convert them to LF before building.
 
 **1. Install the tools**
 
@@ -63,13 +75,24 @@ It's done when you see `Image boeing3-uavlnq:local Built`. This adds ns-3 and UA
 
 **6. Start the swarm**
 
+First verify the base image, including packet capture and an actual SITL heartbeat:
+
+```bash
+docker compose run --rm base boeing3-verify --all
+```
+
 Open QGroundControl first, then run:
 
 ```bash
-bash network/swarm.sh up 3
+RADIO=ns3 bash network/swarm.sh up 3
 ```
 
 Wait about 60 seconds. QGroundControl should show **Vehicle 1, 2 and 3** over Blacksburg. Click **Ok** on the firmware popup, which is harmless.
+
+Use `bash network/swarm.sh status` to check communication even without
+QGroundControl. Explicit `RADIO=ns3` prevents a missing UAVLnQ image from silently
+falling back to the direct Docker network. The ground-control telemetry still
+uses Docker directly; only inter-drone messages pass through ns-3.
 
 **7. Fly**
 
