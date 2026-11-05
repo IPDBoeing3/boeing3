@@ -58,6 +58,7 @@ std::vector<DroneNode> g_drones;
 int g_realSocket = -1;
 std::string g_prefix = "172.28.0.";
 uint16_t g_realPort = 15000;
+std::string g_pcapFile;  // --pcap=FILE: also save the simulated Wi-Fi frames for Wireshark (off when empty)
 std::string g_statusPath;
 std::string g_worldDir = "/data/world";
 
@@ -232,6 +233,7 @@ int main(int argc, char* argv[])
     cmd.AddValue("maxDrones", "Most drones that can join", maxDrones);
     cmd.AddValue("prefix", "Address prefix of the drone containers (drone N = prefix + (10+N))", g_prefix);
     cmd.AddValue("port", "UDP port the drones use, both to send here and to receive", g_realPort);
+    cmd.AddValue("pcap", "Save the simulated Wi-Fi frames (802.11 + radiotap) to this .pcap file", g_pcapFile);
     cmd.AddValue("world", "Folder with each drone's true position (droneN.json)", g_worldDir);
     cmd.AddValue("status", "Where to write the radio's status JSON (empty = don't)", g_statusPath);
     cmd.AddValue("txPower", "Wi-Fi transmit power in dBm (lower = shorter range)", txPowerDbm);
@@ -260,6 +262,13 @@ int main(int argc, char* argv[])
     WifiMacHelper mac;
     mac.SetType("ns3::AdhocWifiMac", "Ssid", SsidValue(Ssid("drone-mesh")));
     NetDeviceContainer devices = wifi.Install(phy, mac, nodes);
+    if (!g_pcapFile.empty())
+    {
+        // The first node's radio, in promiscuous mode, hears every frame in range: one capture of the whole mesh.
+        phy.SetPcapDataLinkType(WifiPhyHelper::DLT_IEEE802_11_RADIO);
+        phy.EnablePcap(g_pcapFile, devices.Get(0), true, true);
+        std::cout << "swarm-air: saving the simulated Wi-Fi frames to " << g_pcapFile << std::endl;
+    }
 
     // Every node starts far away from the others, so it can't hear or be heard until its drone is in the swarm.
     MobilityHelper mobility;
