@@ -87,9 +87,9 @@ start_air() {
         echo "  docker compose -f docker-compose.yml -f docker-compose.uavlnq.yml build uavlnq" >&2
         return 1
     fi
-    docker run -d --name boeing3-air --hostname air --label boeing3.air=1 \
+    docker run -d --name boeing3-air --hostname air --label boeing3.air=1 -e AIR_PCAP \
         --network boeing3_net --ip "$AIR_IP" -v boeing3_runs:/data \
-        "$UAVLNQ_IMAGE" bash -c '"$UAVLNQ_SWARM_AIR_BIN" --world=/data/world --status=/data/network/air.json' \
+        "$UAVLNQ_IMAGE" bash -c '"$UAVLNQ_SWARM_AIR_BIN" --world=/data/world  --status=/data/network/air.json ${AIR_PCAP:+--pcap=/data/network/air-wifi.pcap}' \
         > /dev/null || return 1
     echo "air started at $AIR_IP: UAVLnQ's ns-3 Wi-Fi mesh"
 }
