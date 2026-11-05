@@ -84,7 +84,8 @@ docker compose run --rm base boeing3-verify --all
 Open QGroundControl first, then run:
 
 ```bash
-RADIO=ns3 bash network/swarm.sh up 3
+bash network/swarm.sh down
+QGC="172.21.48.83:14550" RADIO=ns3 bash network/swarm.sh up 3
 ```
 
 Wait about 60 seconds. QGroundControl should show **Vehicle 1, 2 and 3** over Blacksburg. Click **Ok** on the firmware popup, which is harmless.
