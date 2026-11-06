@@ -14,28 +14,10 @@ cd "$DIR"
 LINKS=(--serial0 "udpclient:$GCS_IP:14550" --serial1 "udpclient:127.0.0.1:14560")
 
 # A third copy goes straight to QGroundControl on the laptop, when the laptop can be reached.
-# QGC_IP="$(getent ahostsv4 host.docker.internal 2>/dev/null | awk 'NR==1 {print $1}')"
-# if [[ "${QGC:-auto}" != "off" && -n "$QGC_IP" ]]; then
-#    LINKS+=(--serial2 "udpclient:$QGC_IP:14550")
-#    echo "drone$SYSID: also sending to QGroundControl at $QGC_IP:14550"
-# fi
-
-# QGC=off disables the copy; QGC=host[:port] sets its destination.
-# Otherwise, use Docker's host gateway when available.
-QGC_TARGET="${QGC:-auto}"
-if [[ "$QGC_TARGET" == auto ]]; then
-    QGC_TARGET="$(getent ahostsv4 host.docker.internal 2>/dev/null | awk 'NR==1 {print $1}')"
-fi
-if [[ "$QGC_TARGET" != off && -n "$QGC_TARGET" ]]; then
-    if [[ "$QGC_TARGET" == *:* ]]; then
-        QGC_IP="${QGC_TARGET%:*}"
-        QGC_PORT="${QGC_TARGET##*:}"
-    else
-        QGC_IP="$QGC_TARGET"
-        QGC_PORT=14550
-    fi
-    LINKS+=(--serial2 "udpclient:$QGC_IP:$QGC_PORT")
-    echo "drone$SYSID: also sending to QGroundControl at $QGC_IP:$QGC_PORT"
+QGC_IP="$(getent ahostsv4 host.docker.internal 2>/dev/null | awk 'NR==1 {print $1}')"
+if [[ "${QGC:-auto}" != "off" && -n "$QGC_IP" ]]; then
+    LINKS+=(--serial2 "udpclient:$QGC_IP:14550")
+    echo "drone$SYSID: also sending to QGroundControl at $QGC_IP:14550"
 fi
 
 arducopter --model + --speedup 1 -I0 --sysid "$SYSID" --home "$HOME_LOCATION" \
