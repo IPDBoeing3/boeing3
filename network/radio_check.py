@@ -18,6 +18,7 @@ It also writes the report as Markdown next to the capture (capture-....radio-che
 """
 import argparse
 import collections
+import json
 import glob
 import ipaddress
 import math
@@ -242,6 +243,7 @@ def main():
     p.add_argument("--gcs-port", type=int, default=14550)
     p.add_argument("--sim-port", type=int, default=20000, help="UDP port inside the ns-3 simulation")
     p.add_argument("--md", help="where to write the Markdown report (default: next to the capture)")
+    p.add_argument("--json", help="also write the numbers as JSON here (used by mission_test.py)")
     a = p.parse_args()
 
     path = a.pcap
@@ -273,7 +275,7 @@ def main():
         L = links.setdefault(name, {"packets": 0, "bytes": 0, "readable": 0, "frames": 0, "v1": 0, "v2": 0,
                                     "signed": 0, "bad_crc": 0, "unknown": 0, "not_mavlink": 0, "ent": [],
                                     "types": collections.Counter(), "sysids": set(), "evidence": {},
-                                    "pairs": collections.Counter()})
+                                    "pairs": collections.Counter(), "per_sysid": {}})
         L["packets"] += 1
         L["bytes"] += len(payload)
         L["pairs"][f"{src} -> {dst}:{dport}"] += 1
@@ -290,6 +292,7 @@ def main():
             L["sysids"].add(fr["sysid"])
             ok, mtype, msg = dec.decode(fr)
             L["types"][mtype] += 1
+            L["per_sysid"].setdefault(fr["sysid"], collections.Counter())[mtype] += 1
             if ok is False:
                 L["bad_crc"] += 1
                 all_ok = False
@@ -365,6 +368,18 @@ def main():
               "message looks the same as a real one.")
     w("")
     w("Devices seen: " + ", ".join(f"{ip} ({n})" for ip, n in devices.most_common()))
+
+    if a.json:
+        doc = {"capture": path, "packets_in_file": len(packets), "cut_off": CUT_OFF[0], "udp_packets": total_udp,
+               "readable_packets": total_readable, "frames": total_frames, "signed_frames": total_signed,
+               "not_mavlink": total_not, "encrypted": encrypted, "wifi": WIFI, "links": {
+                   name: {"packets": L["packets"], "bytes": L["bytes"], "readable": L["readable"], "frames": L["frames"],
+                          "v1": L["v1"], "v2": L["v2"], "signed": L["signed"], "not_mavlink": L["not_mavlink"],
+                          "sysids": sorted(L["sysids"]), "types": dict(L["types"]), "pairs": dict(L["pairs"]),
+                          "per_sysid": {str(s): dict(c) for s, c in sorted(L["per_sysid"].items())}}
+                   for name, L in links.items()}}
+        with open(a.json, "w") as f:
+            json.dump(doc, f, indent=2)
 
     report = "\n".join(out)
     print(report)
