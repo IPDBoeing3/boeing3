@@ -45,11 +45,17 @@ drone1 ──UDP 15000──►  air (172.28.0.100)                         ─�
                        (log-distance loss, about 90 m of range)   ✗   drone6, too far away
 ```
 
-- **Every drone has an ns-3 node,** placed at the drone's true position five times a second, so distance weakens the signal. Removed drones move out of range.
-- **A message reaches a drone only if that drone's ns-3 node receives it over the simulated Wi-Fi.** When the radio loses a message, the follower doesn't get it. This fixes UAVLnQ finding F6.
+- **Every drone has an ns-3 node,** placed at the drone's reported SITL position five times a second, so distance weakens the signal. Removed drones move out of range.
+- **A modeled radio message reaches a drone only if that drone's ns-3 node receives it over the simulated Wi-Fi.** The swarm path avoids the ZeroMQ delivery bypass. UAVLnQ's standalone legacy runner still has that limitation.
 - **`swarm.sh` uses the ns-3 radio automatically** when the UAVLnQ image (`boeing3-uavlnq:local`) is built. Without it, the drones talk directly over the Docker network. To force one: `RADIO=direct bash network/swarm.sh up` or `RADIO=ns3 …`.
 - **The air writes its counts to `/data/network/air.json`:** messages each drone sent into the air and received from it.
 - **Telemetry to ground control** still goes straight over the Docker network. Putting ground control in the mesh is UAVLnQ finding F5, which is still to do.
+
+For managed attacks, use `bash network/swarm.sh run square --attack ForceRTL --at 50`.
+This workflow requires the rebuilt protocol-2 radio image, starts a fresh experiment,
+waits for formation, and saves delivery evidence. It never falls back to direct
+networking. See [experiment usage](../docs/sprint3/experiment-usage.md) for attack
+support, timing, provenance checks, and the separate QGC observation channel.
 
 ## Files
 

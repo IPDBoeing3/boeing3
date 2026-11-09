@@ -113,6 +113,23 @@ After the first time, you only need steps 6–8. **Don't press** QGroundControl'
 
 ---
 
+## Managed radio attack experiments
+
+The receive-gated experiment runner supports the existing `ForceRTL` and
+`HeartbeatFlood` recipes on the swarm's ns-3 radio. It waits for formation,
+schedules the attack, audits packet delivery, saves evidence, and cleans up:
+
+```bash
+bash network/swarm.sh attacks
+bash network/swarm.sh run square --drones 3 --attack ForceRTL --at 50
+```
+
+Rebuild the UAVLnQ image first; managed experiments require protocol 2 and host
+Python 3.9 or newer. `--at` is measured **after formation readiness**.
+See [experiment usage](docs/sprint3/experiment-usage.md) for options, test commands, and
+the distinction between simulated radio delivery and direct QGC observation.
+The original standalone UAVLnQ runner remains legacy and retains its ZeroMQ bypass.
+
 ## Demo commands
 
 | Command | What it shows |

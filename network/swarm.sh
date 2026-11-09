@@ -18,6 +18,9 @@
 #   bash network/swarm.sh logs [NAME]    follow one container's log (gcs, air, drone1, drone2, ...)
 #   bash network/swarm.sh demo           run the whole demo by itself
 #   bash network/swarm.sh down           stop everything
+#   bash network/swarm.sh attacks        list supported experiment attacks
+#   bash network/swarm.sh run MISSION --attack TYPE --at SECONDS
+#                                        run a managed experiment (clock starts at formation)
 #
 # The radio between the drones is UAVLnQ's ns-3 Wi-Fi mesh, running in an "air" container built from the
 # UAVLnQ image (boeing3-uavlnq). If that image hasn't been built, the drones talk directly instead.
@@ -25,6 +28,17 @@
 set -o pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
+# Host-side coordinator requires only Python's standard library and Docker CLI.
+if [[ ${1:-} == run || ${1:-} == attacks ]]; then
+    exec python3 network/experiment.py "$@"
+fi
+# Membership/start/stop are owned by the coordinator during a managed run.
+if [[ -f .swarm-managed.lock && -z ${SWARM_MANAGED:-} ]]; then
+    case "${1:-}" in
+        up|down|size|add|remove|start|fly|demo|check|link-off|link-on|land)
+            echo "A managed experiment owns this swarm. Stop its runner first." >&2; exit 1 ;;
+    esac
+fi
 FILES=(-f docker-compose.yml -f docker-compose.network.yml)
 DC=(docker compose "${FILES[@]}" --profile network)
 IMAGE="${BOEING3_BASE_IMAGE:-boeing3-base:local}"
@@ -89,7 +103,13 @@ start_air() {
     fi
     docker run -d --name boeing3-air --hostname air --label boeing3.air=1 \
         --network boeing3_net --ip "$AIR_IP" -v boeing3_runs:/data \
-        "$UAVLNQ_IMAGE" bash -c '"$UAVLNQ_SWARM_AIR_BIN" --world=/data/world --status=/data/network/air.json' \
+        -e "RADIO_RUN_ID=${RADIO_RUN_ID:-}" -e "RADIO_EXPERIMENT=${RADIO_EXPERIMENT:-}" \
+        -e "RADIO_CAPACITY=${RADIO_CAPACITY:-20}" -e "RADIO_TEST_DROP=${RADIO_TEST_DROP:-}" \
+        "$UAVLNQ_IMAGE" bash -c 'args=();
+            [[ -n "$RADIO_RUN_ID" ]] && args+=(--runId="$RADIO_RUN_ID");
+            [[ -n "$RADIO_EXPERIMENT" ]] && args+=(--experiment="$RADIO_EXPERIMENT");
+            [[ -n "$RADIO_TEST_DROP" ]] && args+=(--testDropAttackReceivers="$RADIO_TEST_DROP");
+            exec "$UAVLNQ_SWARM_AIR_BIN" --world=/data/world --status=/data/network/air.json --maxDrones="$RADIO_CAPACITY" "${args[@]}"' \
         > /dev/null || return 1
     echo "air started at $AIR_IP: UAVLnQ's ns-3 Wi-Fi mesh"
 }
