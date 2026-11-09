@@ -15,3 +15,8 @@ Additionally, after changing `postgres.env`, be sure not to track the changes by
 ```bash
 git update-index --assume-unchanged postgres.env
 ```
+
+# Database Client
+| Script | Description |
+|---|---|
+|`test.sh`|Runs a simple test to log `drone1` world data.|
