@@ -1,0 +1,6 @@
+# Keep the build context tiny: the Dockerfile only COPYs requirements.txt,
+# constraints.txt and verify.py. Everything else is bind-mounted at run time.
+**
+!requirements.txt
+!constraints.txt
+!verify.py

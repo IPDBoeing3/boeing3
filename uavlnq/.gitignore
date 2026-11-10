@@ -1,0 +1,22 @@
+# Virtual Environment
+.venv/
+venv/
+env/
+
+# Python compiled files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# NS3 specific output
+ns3-output/
+*.pcap
+*.xml
+
+# System files (if any)
+.DS_Store
+
+# Team addition (task 1.1.2): run outputs stay out of git; the evidence we keep is copied into docs/evidence/.
+logs/
+ns3-output/
