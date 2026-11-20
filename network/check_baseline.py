@@ -12,7 +12,7 @@ A measure is flagged when its value is outside [min, max] seen across the clean 
 Ground-control and QGroundControl packet rates vary a lot between clean runs, so they are listed
 but kept out of the headline verdict; the radio rates, formation error, gaps and signed-frame count
 are the reliable ones. Attack signatures are also checked straight from the run:
-  - a drone switching to RTL before ground control ordered the landing (forced return-to-launch)
+  - a drone switching to RTL while the mission is still on (forced return-to-launch)
   - radio frames claiming system IDs that are not swarm drones (heartbeat flood or spoofing)
   - radio frames transmitted by a radio that is not a swarm drone, and frames whose claimed ID differs
     from the radio that sent them (from radio_check.py's reading of the receive-gated radio's envelopes)
@@ -59,11 +59,19 @@ def run_measures(m):
     for n in sorted(links):
         add(n, "packets/s", links[n].get("per_s"))
     add("Signed MAVLink frames", "per run", (m.get("capture", {}) or {}).get("signed"))
+    for x in m.get("extra_measures") or []:  # radio quality from managed runs: loss, latency, jitter, size
+        add(x["name"], x["unit"], x["value"])
     return out
 
 
 def is_noisy(name):
-    return "ground control" in name or "QGroundControl" in name
+    # Telemetry links and timing on a busy laptop vary between clean runs: listed, but not part of the verdict.
+    return any(w in name for w in ("ground control", "QGroundControl", "latency", "jitter"))
+
+
+MARGIN_PCT = float(os.environ.get("BASELINE_MARGIN_PCT", "3"))  # percentages (delivery ratio): points, not %
+HIGHER_IS_WORSE = ("formation error", "longest gap", "latency", "jitter")
+LOWER_IS_WORSE = ("delivery ratio",)
 
 
 MARGIN = float(os.environ.get("BASELINE_MARGIN", "0.15"))
@@ -83,10 +91,14 @@ def compare(m, ranges):
         if not rng:
             row["status"] = "no baseline"
         else:
-            pad = MARGIN * abs(rng.get("median", 0) or 0)
+            pad = MARGIN_PCT if unit == "%" else MARGIN * abs(rng.get("median", 0) or 0)
             row["min"], row["max"] = rng["min"], rng["max"]
             row["low"], row["high"] = round(rng["min"] - pad, 3), round(rng["max"] + pad, 3)
-            row["status"] = "OUT" if (value < row["low"] or value > row["high"]) else "ok"
+            # Some measures can only go wrong one way: a smaller error, gap or delay is never a problem, and
+            # a higher delivery ratio is never a problem. Rates and times are flagged in both directions.
+            too_low = value < row["low"] and not any(w in name for w in HIGHER_IS_WORSE)
+            too_high = value > row["high"] and not any(w in name for w in LOWER_IS_WORSE)
+            row["status"] = "OUT" if (too_low or too_high) else "ok"
         rows.append(row)
     return rows
 
@@ -94,9 +106,10 @@ def compare(m, ranges):
 def early_rtl(m, test_dir):
     """Drones that switched to RTL before ground control's landing order, with how many seconds early.
 
-    Every mission ends with the drones flying home, so RTL by itself is normal; RTL *before* the landing
-    order is not. Uses ground control's timestamped view (gcs-track.csv) and the landing-order time
-    (events.json). Returns (drones that went early, None), or ({}, reason) when the check cannot be made.
+    Every mission ends with the drones flying home, so RTL by itself is normal; RTL while the mission is still
+    on is not. The mission's end is events.json's "<label>_land": the landing order in a mission test, or the
+    first of the leader finishing its route / the runner's landing phase in a converted managed run. Uses
+    ground control's timestamped view (gcs-track.csv). Returns (drones that went early, None), or ({}, reason) when the check cannot be made.
     """
     ev = read_json(os.path.join(test_dir, "events.json"), {}) or {}
     land_t = ev.get(f"{ev.get('label', 'radio')}_land")
@@ -110,18 +123,37 @@ def early_rtl(m, test_dir):
                     first.setdefault(r["sysid"], float(r["time"]))
     except (OSError, ValueError, KeyError):
         return {}, "early-RTL check skipped: no readable gcs-track.csv in this run"
-    return {s: round(land_t - t, 1) for s, t in first.items() if t < land_t - 1.0}, None
+    # 3 s of slack: ground control's view and the swarm's own status are updated about once a second each.
+    return {s: round(land_t - t, 1) for s, t in first.items() if t < land_t - 3.0}, None
 
 
-def signatures(m, test_dir, drones):
+def new_message_types(m, baseline):
+    """MAVLink message types on the radio in this run that never appeared on the radio in a clean run."""
+    known = baseline.get("radio_types")
+    if not known:
+        return {}
+    seen = collections.Counter()
+    for n, L in ((m.get("capture") or {}).get("links") or {}).items():
+        if n.startswith("radio:"):
+            seen.update(L.get("types") or {})
+    return {t: c for t, c in seen.items() if t not in known}
+
+
+def signatures(m, test_dir, drones, baseline=None):
     sig, notes = [], []
+    unexpected = new_message_types(m, baseline or {})
+    if unexpected:
+        sig.append("message types on the radio that never appear in a clean run: "
+                   + ", ".join(f"{t} ({c})" for t, c in sorted(unexpected.items(), key=lambda kv: -kv[1])))
+    elif not (baseline or {}).get("radio_types"):
+        notes.append("unexpected-message-type check skipped: the baseline has no list of radio message types")
     early, skipped = early_rtl(m, test_dir)
     if skipped:
         notes.append(skipped)
     if early:
-        who = ", ".join(f"drone{s} ({sec:.0f} s before the landing order)"
+        who = ", ".join(f"drone{s} ({sec:.0f} s before the mission ended)"
                         for s, sec in sorted(early.items(), key=lambda kv: int(kv[0])))
-        sig.append(f"{who} switched to RTL before ground control ordered the landing "
+        sig.append(f"{who} switched to RTL while the mission was still on "
                    "(forced return-to-launch signature)")
     if not os.path.isfile(os.path.join(test_dir, "radio-check.json")):
         notes.append("radio identity checks skipped: no radio-check.json in this run")
@@ -191,7 +223,7 @@ def main(argv):
     ranges = baseline.get("ranges", {})
     drones = drones_in(m)
     rows = compare(m, ranges)
-    sig, notes = signatures(m, test_dir, drones)
+    sig, notes = signatures(m, test_dir, drones, baseline)
     out_reliable = [r for r in rows if r.get("status") == "OUT" and not r["noisy"]]
     noisy_out = [r for r in rows if r.get("status") == "OUT" and r["noisy"]]
     anomalous = bool(out_reliable or sig)

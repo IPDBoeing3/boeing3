@@ -428,6 +428,16 @@ def cmd_summary(results_dir):
     for n in sorted({n for m in clean for n in m["capture"]["links"]}):
         add(f"{n}", "packets/s", [m["capture"]["links"].get(n, {}).get("per_s") for m in clean])
     add("Signed MAVLink frames", "per run", [m["capture"].get("signed") for m in clean])
+    # Radio quality from the radio's own logs (managed runs, experiment_metrics.py): loss, latency, jitter, size.
+    extra = {}
+    for m in clean:
+        for x in m.get("extra_measures") or []:
+            extra.setdefault((x["name"], x["unit"]), []).append(x["value"])
+    for (name, unit), values in sorted(extra.items()):
+        add(name, unit, values)
+    # Every MAVLink message type seen on the radio in a clean run; anything else is "unexpected" (#108).
+    radio_types = sorted({t for m in clean for n, L in m["capture"]["links"].items() if n.startswith("radio:")
+                          for t in (L.get("types") or {})})
 
     out = ["# Baseline: full-mission test, no attacks", "",
            f"{len(runs)} runs saved, {len(clean)} clean (no attack, every check passed). The numbers below come "
@@ -442,7 +452,7 @@ def cmd_summary(results_dir):
         f.write("\n".join(out))
     st.write_json(os.path.join(results_dir, "baseline.json"),
                   {"runs": [m["stamp"] for m in runs], "clean_runs": [m["stamp"] for m in clean],
-                   "ranges": {f"{n} ({u})": s for n, u, s in rows}})
+                   "ranges": {f"{n} ({u})": s for n, u, s in rows}, "radio_types": radio_types})
     print("\n".join(out))
     print(f"Saved: {os.path.join(results_dir, 'baseline.md')}")
     return 0

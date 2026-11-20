@@ -17,10 +17,10 @@ mission_test.sh produces, so run_summary.py, check_baseline.py and ai_summary.py
     results.txt, report.md, experiment-report.md (the runner's own report)
 
 Measured exactly like mission_test.py (its functions are reused): formation error from 10 s after the
-followers reach formation until landing is ordered, ground control's longest gap from mission start to
+followers reach formation until the mission ends, ground control's longest gap from mission start to
 landing, and whether every drone landed. Radio packet rates come from the radio's packet logs over the same
-mission window, instead of from a capture. Landing is "ordered" at the first of: the runner's landing phase,
-or the mission switching off.
+mission window, instead of from a capture. The mission ends at the first of: the leader finishing its route
+(it then heads home by itself), the runner's landing phase, or the mission switching off.
 """
 import argparse
 import collections
@@ -29,6 +29,7 @@ import datetime
 import glob
 import json
 import os
+import re
 import statistics
 import sys
 
@@ -78,6 +79,27 @@ def drone(s, i):
     return s["state"].get(f"drone{i}") or {}
 
 
+def route_complete(snaps, leader):
+    """When the leader finished its route and headed home by itself, or None.
+
+    At the end of the route the leader switches to RTL on its own, while the runner orders the followers'
+    landing some time later. That RTL is the normal end of the mission, not an attack. The leader counts as
+    finished when it leaves its mission (flight no longer MISSION, or mode RTL) after its flight note
+    ("waypoint X of Y") reached the last waypoint. Leaving earlier is not a finished route.
+    """
+    flying, best, total = False, 0, None
+    for s in snaps:
+        d = drone(s, leader)
+        if d.get("flight") == "MISSION" and d.get("mode") != "RTL":
+            flying = True
+            found = re.findall(r"(\d+) of (\d+)", d.get("flight_note") or "")
+            if found:
+                best, total = max(best, int(found[-1][0])), int(found[-1][1])
+        elif flying:
+            return s["at"] if total and best >= total else None
+    return None
+
+
 def validity(run_dir):
     try:
         with open(os.path.join(run_dir, "report.md")) as f:
@@ -100,6 +122,9 @@ def radio_links(run_dir, drones, window, mt_frames):
 
     files = [p for p in glob.glob(os.path.join(run_dir, "**", "*.jsonl"), recursive=True)
              if os.path.basename(p) != "timeline.jsonl"]
+    files.sort(key=lambda p: not os.path.basename(p).startswith("air"))  # the radio's own log first: send times
+    sent = {}      # tx id -> (sender, monotonic send time, payload bytes) for drone transmissions in the window
+    got = []       # (tx id, receiver, latency s) for deliveries of drone transmissions
     for path in files:
         with open(path) as f:
             for line in f:
@@ -116,9 +141,15 @@ def radio_links(run_dir, drones, window, mt_frames):
                     name = IN_LINK
                 else:
                     continue
-                t = j.get("observed_at")
+                t = j.get("observed_at", j.get("wall_time"))  # drone rows: observed_at; radio rows: wall_time
                 if window and isinstance(t, (int, float)) and not window[0] <= t <= window[1]:
                     continue
+                if name == IN_LINK and j.get("tx") is not None:
+                    sent[j["tx"]] = (sender, j.get("monotonic_time"), len(j.get("payload") or "") // 2)
+                elif name == OUT_LINK and isinstance(sender, int) and 1 <= sender <= drones and j.get("tx") in sent:
+                    t0, t1 = sent[j["tx"]][1], j.get("observed_monotonic")
+                    got.append((j["tx"], j.get("receiver"),
+                                t1 - t0 if isinstance(t0, (int, float)) and isinstance(t1, (int, float)) else None))
                 try:
                     payload = bytes.fromhex(j.get("payload") or "")
                 except ValueError:
@@ -144,7 +175,29 @@ def radio_links(run_dir, drones, window, mt_frames):
                         L["mismatch"] += 1
                         L["mismatch_pairs"][f"radio {sender} sent a frame claiming system ID {fr['sysid']}"] += 1
                 L["readable"] += leftover == 0
-    return links
+    return links, radio_quality(sent, got, drones)
+
+
+def radio_quality(sent, got, drones):
+    """Drone-to-drone radio quality, from send and receive records (the team's #108 baseline metrics).
+
+    delivery ratio: deliveries of drone broadcasts / (broadcasts x the other drones), so 100 - packet loss
+    latency: from the radio taking a drone's message to the receiving drone's container getting it
+    jitter: the spread (standard deviation) of that latency
+    """
+    out = []
+    if sent and drones > 1:
+        delivered = len({(tx, r) for tx, r, _ in got})
+        out.append(("Radio delivery ratio, drone to drone", "%", round(100 * delivered / (len(sent) * (drones - 1)), 1)))
+        sizes = [s[2] for s in sent.values() if s[2]]
+        if sizes:
+            out.append(("Radio message size, mean", "bytes", round(statistics.mean(sizes), 1)))
+    lat = sorted(x * 1000 for _, _, x in got if isinstance(x, (int, float)) and x >= 0)
+    if len(lat) >= 10:
+        out.append(("Radio latency, median", "ms", round(statistics.median(lat), 2)))
+        out.append(("Radio latency, 95th percentile", "ms", round(lat[int(0.95 * (len(lat) - 1))], 2)))
+        out.append(("Radio jitter (latency spread)", "ms", round(statistics.pstdev(lat), 2)))
+    return [{"name": n, "unit": u, "value": v} for n, u, v in out]
 
 
 # ---------------------------------------------------------------- one run
@@ -182,7 +235,9 @@ def convert(run_dir, out_root):
     after = [s for s in snaps if start and s["at"] > start]
     land_phase = first(snaps, lambda s: s["phase"].startswith("Landing"))
     mission_off = first(after, lambda s: s["state"]["mission"].get("active") is False)
-    land = min([t for t in (land_phase, mission_off) if t] or [None]) if (land_phase or mission_off) else None
+    route_done = route_complete(after, st.LEADER)
+    ends = [t for t in (land_phase, mission_off, route_done) if t]
+    land = min(ends) if ends else None
     landed = first([s for s in snaps if land and s["at"] >= land],
                    lambda s: all(drone(s, i).get("armed") is False for i in range(1, drones + 1)))
     stamp = datetime.datetime.fromtimestamp(man.get("started") or snaps[0]["at"], datetime.timezone.utc) \
@@ -191,7 +246,8 @@ def convert(run_dir, out_root):
     os.makedirs(out_dir, exist_ok=True)
     ev = {"label": label, "mission": man.get("mission"), "radio_type": "ns3", "experiment_run": man.get("run"),
           "clean": man.get("started"), "mission_start": start, f"{label}_following": following,
-          "formation_ready": ready, f"{label}_land": land, f"{label}_landed": landed, "mission_landed": landed}
+          "formation_ready": ready, "route_complete": route_done, "runner_landing": land_phase,
+          f"{label}_land": land, f"{label}_landed": landed, "mission_landed": landed}
     if attack:
         ev.update(attack=attack, attack_at=at)
         if ready is not None and isinstance(at, (int, float)):
@@ -263,7 +319,7 @@ def convert(run_dir, out_root):
     # ---- the radio, over the mission window
     window = (start, land) if start and land else None
     secs = (land - start) if window else None
-    links = radio_links(run_dir, drones, window, mavlink_frames)
+    links, quality = radio_links(run_dir, drones, window, mavlink_frames)
     rc = {"source": f"experiment-results/{man.get('run')} packet logs", "udp_packets": sum(L["packets"] for L in links.values()),
           "readable_packets": sum(L["readable"] for L in links.values()),
           "signed_frames": sum(L["signed"] for L in links.values()), "links": {
@@ -289,6 +345,7 @@ def convert(run_dir, out_root):
                     "readable": rc["readable_packets"], "signed": rc["signed_frames"],
                     "links": {n: {"packets": L["packets"], "per_s": round(L["packets"] / secs, 1) if secs else None,
                                   "types": L["types"]} for n, L in rc["links"].items()}},
+        "extra_measures": quality,
     }
     st.write_json(os.path.join(out_dir, "metrics.json"), metrics)
     with open(os.path.join(out_dir, "results.txt"), "w") as f:
