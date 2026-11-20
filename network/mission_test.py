@@ -323,6 +323,7 @@ def cmd_report(test_dir):
     metrics = {
         "stamp": os.path.basename(test_dir.rstrip("/")).replace("mission-test-", ""),
         "mission": ev.get("mission"), "label": label, "radio": ev.get("radio_type"),
+        "attack": ev.get("attack"), "attack_at": ev.get("attack_at"),
         "passed": sum(r["pass"] for r in results), "checks": len(results),
         "results": {r["key"]: r["pass"] for r in results},
         "follow_s": since(ev, f"{label}_following"),
@@ -408,7 +409,8 @@ def cmd_summary(results_dir):
     if not runs:
         print(f"No runs found in {results_dir}. Run: bash network/mission_test.sh", file=sys.stderr)
         return 1
-    clean = [m for m in runs if m["passed"] == m["checks"]]
+    # The baseline is the normal range of a clean flight: only runs with no attack that passed every check.
+    clean = [m for m in runs if m["passed"] == m["checks"] and not m.get("attack")]
     rows = []
 
     def add(name, unit, values):
@@ -428,10 +430,11 @@ def cmd_summary(results_dir):
     add("Signed MAVLink frames", "per run", [m["capture"].get("signed") for m in clean])
 
     out = ["# Baseline: full-mission test, no attacks", "",
-           f"{len(runs)} runs saved, {len(clean)} passed every check. The numbers below come from the runs that "
-           "passed every check; an attack run is compared against these ranges.", "",
-           "| Run (UTC) | Mission | Radio | Checks passed |", "|---|---|---|---|"]
-    out += [f"| {m['stamp']} | {m.get('mission')} | {m.get('radio')} | {m['passed']} of {m['checks']} |" for m in runs]
+           f"{len(runs)} runs saved, {len(clean)} clean (no attack, every check passed). The numbers below come "
+           "from the clean runs only; an attack run is compared against these ranges.", "",
+           "| Run (UTC) | Mission | Radio | Attack | Checks passed |", "|---|---|---|---|---|"]
+    out += [f"| {m['stamp']} | {m.get('mission')} | {m.get('radio')} | {m.get('attack') or 'none'} | "
+            f"{m['passed']} of {m['checks']} |" for m in runs]
     out += ["", "## Normal ranges", "", "| Measure | Unit | Runs | Min | Median | Max |", "|---|---|---:|---:|---:|---:|"]
     out += [f"| {n} | {u} | {s['runs']} | {s['min']:.1f} | {s['median']:.1f} | {s['max']:.1f} |" for n, u, s in rows]
     out.append("")

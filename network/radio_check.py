@@ -15,6 +15,13 @@ Run it inside the ground-control container, where pymavlink is installed and the
     docker exec boeing3-gcs-1 python3 /opt/network/radio_check.py                 # newest capture
     docker exec boeing3-gcs-1 python3 /opt/network/radio_check.py /data/network/capture-....pcap
 It also writes the report as Markdown next to the capture (capture-....radio-check.md).
+
+Sprint 4: the receive-gated radio (network/radio_bridge.py, protocol 2) wraps each drone-to-drone frame in a
+small JSON envelope, {"v":2, "event":"uplink"|"delivery", "sender":N, ..., "payload":"<hex MAVLink frame>"}.
+Those packets are unwrapped and the MAVLink frame inside is checked as usual. The envelope's "sender" is the
+radio that physically transmitted the frame (set by the radio, not by the packet's contents), so the report
+also counts each link's physical senders and the frames whose claimed MAVLink system ID does not match the
+radio that sent them (a spoofed identity).
 """
 import argparse
 import collections
@@ -164,6 +171,20 @@ def mavlink_frames(payload):
     return frames, n - i
 
 
+def unwrap_envelope(payload):
+    """Returns (MAVLink bytes, envelope) for a protocol-2 radio envelope, else (None, None)."""
+    if payload[:1] != b"{":
+        return None, None
+    try:
+        env = json.loads(payload)
+        if (not isinstance(env, dict) or env.get("v") != 2 or env.get("event") not in ("uplink", "delivery")
+                or not isinstance(env.get("payload"), str)):
+            return None, None
+        return bytes.fromhex(env["payload"]), env
+    except (ValueError, UnicodeDecodeError, TypeError):
+        return None, None
+
+
 class Decoder:
     def __init__(self):
         self.mav = mavlink2.MAVLink(None) if mavlink2 else None
@@ -275,10 +296,19 @@ def main():
         L = links.setdefault(name, {"packets": 0, "bytes": 0, "readable": 0, "frames": 0, "v1": 0, "v2": 0,
                                     "signed": 0, "bad_crc": 0, "unknown": 0, "not_mavlink": 0, "ent": [],
                                     "types": collections.Counter(), "sysids": set(), "evidence": {},
-                                    "pairs": collections.Counter(), "per_sysid": {}})
+                                    "pairs": collections.Counter(), "per_sysid": {},
+                                    "enveloped": 0, "physical": collections.Counter(), "mismatch": 0,
+                                    "mismatch_pairs": collections.Counter()})
         L["packets"] += 1
         L["bytes"] += len(payload)
         L["pairs"][f"{src} -> {dst}:{dport}"] += 1
+        inner, env = unwrap_envelope(payload)
+        sender = None
+        if env is not None:
+            L["enveloped"] += 1
+            sender = env.get("sender")
+            L["physical"][str(sender)] += 1
+            payload = inner
         frames, leftover = mavlink_frames(payload)
         if not frames:
             L["not_mavlink"] += 1
@@ -290,6 +320,9 @@ def main():
             L["v2" if fr["version"] == 2 else "v1"] += 1
             L["signed"] += fr["signed"]
             L["sysids"].add(fr["sysid"])
+            if isinstance(sender, int) and fr["sysid"] != sender:
+                L["mismatch"] += 1
+                L["mismatch_pairs"][f"radio {sender} sent a frame claiming system ID {fr['sysid']}"] += 1
             ok, mtype, msg = dec.decode(fr)
             L["types"][mtype] += 1
             L["per_sysid"].setdefault(fr["sysid"], collections.Counter())[mtype] += 1
@@ -337,6 +370,12 @@ def main():
             w(f"- {n} packets {pair}")
         top = ", ".join(f"{t} {n}" for t, n in L["types"].most_common(8))
         w(f"- Message types: {top or '-'}")
+        if L["enveloped"]:
+            senders = ", ".join(f"radio {s} ({n})" for s, n in sorted(L["physical"].items(), key=lambda kv: kv[0]))
+            w(f"- Receive-gated radio envelopes: {L['enveloped']} (plain JSON, not encrypted); physical senders: {senders}")
+            w(f"- Frames whose claimed system ID differs from the radio that sent them: {L['mismatch']}")
+            for pair, n in L["mismatch_pairs"].most_common(4):
+                w(f"  - {n}x {pair}")
         if L["v1"]:
             w(f"- MAVLink 1 frames: {L['v1']} (MAVLink 1 cannot be signed)")
         if L["bad_crc"] or L["unknown"]:
@@ -376,7 +415,9 @@ def main():
                    name: {"packets": L["packets"], "bytes": L["bytes"], "readable": L["readable"], "frames": L["frames"],
                           "v1": L["v1"], "v2": L["v2"], "signed": L["signed"], "not_mavlink": L["not_mavlink"],
                           "sysids": sorted(L["sysids"]), "types": dict(L["types"]), "pairs": dict(L["pairs"]),
-                          "per_sysid": {str(s): dict(c) for s, c in sorted(L["per_sysid"].items())}}
+                          "per_sysid": {str(s): dict(c) for s, c in sorted(L["per_sysid"].items())},
+                          "enveloped": L["enveloped"], "physical_senders": dict(L["physical"]),
+                          "identity_mismatch": L["mismatch"], "mismatch_examples": dict(L["mismatch_pairs"].most_common(8))}
                    for name, L in links.items()}}
         with open(a.json, "w") as f:
             json.dump(doc, f, indent=2)

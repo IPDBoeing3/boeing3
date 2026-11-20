@@ -8,6 +8,8 @@
 #      the radio and at ground control (network/radio_check.py)
 #   5. checks ground control tracked every drone from takeoff to landing, and saw them all land
 #   6. prints PASS/FAIL and saves a report in ./mission-test-results/
+#   7. (Sprint 4) writes run-summary.json/.md for the run, and checks it against the clean baseline
+#      (mission-test-results/baseline.json) when there is one: baseline-check.json/.md
 #
 #   bash network/mission_test.sh              one run, about 6 minutes
 #   RUNS=3 bash network/mission_test.sh       three runs in a row, then baseline.md comparing them
@@ -48,10 +50,27 @@ if ! docker image inspect "$IMAGE" > /dev/null 2>&1; then
     exit 1
 fi
 
-summary() {
+# Runs a Python script from network/ in a one-off container, with the saved results at /results.
+results_py() {
     mkdir -p "$OUT_DIR"
-    docker run --rm -v "$PWD/$OUT_DIR:/results" -v "$PWD/network:/opt/network:ro" "$IMAGE" \
-        python3 /opt/network/mission_test.py summary /results
+    docker run --rm -v "$PWD/$OUT_DIR:/results" -v "$PWD/network:/opt/network:ro" "$IMAGE" python3 "$@"
+}
+
+summary() {
+    results_py /opt/network/mission_test.py summary /results
+}
+
+# Sprint 4: every saved run gets one summary file, and is checked against the clean baseline if there is one.
+post_run() {
+    local run="$1"
+    results_py /opt/network/run_summary.py "/results/$run" > /dev/null \
+        && echo "Saved: $OUT_DIR/$run/run-summary.md"
+    if [[ -f $OUT_DIR/baseline.json ]]; then
+        results_py /opt/network/check_baseline.py "/results/$run" /results/baseline.json | sed -n '3p'
+        echo "Saved: $OUT_DIR/$run/baseline-check.md"
+    else
+        echo "No baseline yet: RUNS=3 with no attack builds $OUT_DIR/baseline.json; later runs are checked against it."
+    fi
 }
 
 if [[ ${1:-} == summary ]]; then
@@ -120,6 +139,7 @@ run_once() {
     mkdir -p "$OUT_DIR"
     if "${DC[@]}" cp "gcs:$TEST_DIR" "$OUT_DIR/" > /dev/null 2>&1; then
         echo "Saved: $OUT_DIR/mission-test-$STAMP/  (open report.md)"
+        post_run "mission-test-$STAMP"
     else
         echo "The results are in the runs volume: $TEST_DIR"
     fi
