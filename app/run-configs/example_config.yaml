@@ -1,0 +1,23 @@
+# Template for a managed experiment invoked through network/swarm.sh run.
+# Paths are relative to the repository root. Replace the attack_file placeholder.
+# Note: swarm.sh delegates `run` to network/experiment.py; the supplied
+# swarm.sh does not read this YAML or expose a --config option. Loading this
+# file and applying drones/runtime/file paths requires experiment.py support.
+
+n_drones: 1                             # Number of simulated drones (1–20 in swarm.sh).
+radio: ns3                            # Managed attacks require the ns-3 radio image.
+
+mission:
+  name: square                        # Mission passed as the positional run argument.
+  file: /path/to/mission/missions.json         # Mission definitions; select `name` from this file.
+
+attack:
+  name: ForceRTL                      # Value of --attack.
+  exec_at: 50                         # Value of --at; measured from formation readiness.
+  file: /path/to/attack/config.json   # Replace with your attack file, if applicable.
+
+runtime_seconds: 300                  # Desired managed-run duration; requires runner support.
+
+test:
+  n: 5
+  e: 6
