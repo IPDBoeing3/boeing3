@@ -73,16 +73,7 @@ docker compose -f docker-compose.yml -f docker-compose.uavlnq.yml build uavlnq
 
 It's done when you see `Image boeing3-uavlnq:local Built`. This adds ns-3 and UAVLnQ, including the swarm's radio.
 
-**6. Start the swarm**
-
-First verify the base image, including packet capture and an actual SITL heartbeat:
-
-```bash
-docker compose run --rm base boeing3-verify --all
-```
-
 Open QGroundControl first, then run:
-
 ```bash
 RADIO=ns3 bash network/swarm.sh up 3
 ```
@@ -129,6 +120,43 @@ Python 3.9 or newer. `--at` is measured **after formation readiness**.
 See [experiment usage](docs/sprint3/experiment-usage.md) for options, test commands, and
 the distinction between simulated radio delivery and direct QGC observation.
 The original standalone UAVLnQ runner remains legacy and retains its ZeroMQ bypass.
+
+## Command Center
+This application ties together the previous tools and is the entrypoint to running the whole operation. Individual scripts can be run, but `command-center.py` provides an easy to use python script. It centralizes control over all configuration options for the application and uses YAML files to configure experiments.
+
+### Running a configuration
+1. To run the script, first install all dependencies. Additionally, docker desktop must be running.
+```
+pip install -r requirements.txt
+```
+2. Then run the application script with your selected configuration file.
+```bash
+python command-center.py ./configs/yourconfig.yaml
+```
+
+### Creating an experiment configuration
+To create a config file, place your `.yaml` file into the into the `configs` folder. A list of experiment options can be found below. An example config can be found here: `configs/example_config.yaml`. Run it by executing:
+```bash
+python command-center.py ./configs/example_config.yaml
+```
+
+| YAML path | Type | Required | Default | Constraints | Description |
+|---|---|---:|---|---|---|
+| `n_drones` | `integer` | Yes | — | Minimum `1`; maximum `20` | Number of drones in the experiment. |
+| `radio` | `string` | No | `ns3` | — | Radio/network implementation to use when the value is omitted. |
+| `mission.name` | `string` | Yes | — | — | Name or identifier of the mission. |
+| `mission.file` | `string` | Yes | — | — | Path or filename of the mission definition. |
+| `attack.name` | `string` | Yes within `attack` | `none` | — | Name or identifier of the attack. If `attack` is present and this field is omitted, Cerberus supplies `none`. |
+| `attack.pos` | `dict` | No | — | May contain the nested position fields listed below. | Position of the attacker relative to the reference point. An empty dictionary allows nested defaults to be applied. |
+| `attack.pos.relative_x` | `integer` | No | `0` | — | Attacker position offset on the X axis relative to the leader drone. |
+| `attack.pos.relative_y` | `integer` | No | `0` | — | Attacker position offset on the Y axis relative to the leader drone. |
+| `attack.pos.relative_z` | `integer` | No | `0` | — | Attacker position offset on the Z axis relative to the leader drone. |
+| `attack.exec_at` | `integer` | No | `0` | Minimum `0` | Time or experiment step at which the attack is executed. |
+| `attack.file` | `string` | Yes within `attack` | — | — | Path or filename of the attack definition or script. |
+| `runtime_limit` | `integer` | Yes | — | Minimum `0` | Maximum allowed runtime for the experiment in seconds. |
+
+### TODO:
+- [ ] Integrate database to automatically log files
 
 ## Demo commands
 

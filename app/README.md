@@ -1,2 +1,0 @@
-# Command Center for Boeing UAV Red Team Testbed
-The application runs project scripts from throughout the project and consolidates control using a deterministic YAML configuration file. See `boeing3/app/run-configs/example_config.yaml` for the template config file.
