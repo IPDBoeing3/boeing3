@@ -4,8 +4,7 @@
 # swarm.sh does not read this YAML or expose a --config option. Loading this
 # file and applying drones/runtime/file paths requires experiment.py support.
 
-n_drones: 1                             # Number of simulated drones (1–20 in swarm.sh).
-radio: ns3                            # Managed attacks require the ns-3 radio image.
+n_drones: 3                             # Number of simulated drones (1–20 in swarm.sh).
 
 mission:
   name: square                        # Mission passed as the positional run argument.
@@ -16,8 +15,4 @@ attack:
   exec_at: 50                         # Value of --at; measured from formation readiness.
   file: /path/to/attack/config.json   # Replace with your attack file, if applicable.
 
-runtime_seconds: 300                  # Desired managed-run duration; requires runner support.
-
-test:
-  n: 5
-  e: 6
+runtime_limit: 300                  # Desired managed-run duration; requires runner support.
