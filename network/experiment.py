@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import os
+import re
 from pathlib import Path
 import signal
 import subprocess
@@ -13,6 +14,7 @@ import time
 import uuid
 
 from radio_bridge import check_evidence
+from search_mission import SIZE_M
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE = os.environ.get("BOEING3_BASE_IMAGE", "boeing3-base:local")
@@ -20,6 +22,12 @@ AIR = os.environ.get("BOEING3_UAVLNQ_IMAGE", "boeing3-uavlnq:local")
 CONTROL = "/data/network/experiment.json"
 SUPPORTED = {"none": None, "ForceRTL": 100, "HeartbeatFlood": 180}
 LEGACY = "ForceDisarm FlightTermination SpeedManipulation HomePositionHijack GPSSpoofing BatterySpoofing GhostDroneFlood QGCLocationSpoofing MissionInjection"
+RADIO_CAPABILITIES = "swarm-air protocol 2 quiesce 1 target_selection 1"
+
+
+def require_radio_capabilities(version):
+    if version != RADIO_CAPABILITIES:
+        raise RuntimeError("Rebuild the UAVLnQ image: protocol 2, quiesce, and target-selection support required")
 
 
 def call(args, *, data=None, check=True, timeout=60):
@@ -66,16 +74,41 @@ def parse_args(argv):
     p.add_argument("mission", nargs="?", default="square")
     p.add_argument("--drones", type=int, default=3)
     p.add_argument("--attack", choices=SUPPORTED, default="none")
+    p.add_argument("--targets", help="required for ForceRTL: comma-separated participating drone IDs, e.g. 1,3")
     p.add_argument("--at", type=float, default=50, help="seconds after formation readiness")
     p.add_argument("--attacker-position", default="0,0,0", help="east,north,up metres from initial drone 1")
-    p.add_argument("--timeout", type=float, default=600, help="seconds after formation before abort")
+    p.add_argument("--timeout", type=float, default=600, help="flight limit in seconds from search launch or formation readiness")
+    p.add_argument("--point", help="search point as east,north metres from the southwest corner")
     args = p.parse_args(argv)
     if args.command == "attacks":
         return args
     missions = json.loads((ROOT / "network/missions.json").read_text())
     if args.mission not in missions: p.error("unknown mission")
     if not 1 <= args.drones <= 20: p.error("--drones must be 1..20")
-    if args.attack == "ForceRTL" and args.drones < 3: p.error("ForceRTL requires original targets 2 and 3")
+    if args.mission == "search":
+        if args.attack != "none":
+            p.error("search runs use --attack none")
+        try:
+            args.point = [float(value) for value in (args.point or "").split(",")]
+            if len(args.point) != 2 or not all(0 <= value <= SIZE_M for value in args.point):
+                raise ValueError()
+        except ValueError:
+            p.error(f"search requires --point EAST,NORTH with coordinates in 0..{SIZE_M} metres")
+    elif args.point is not None:
+        p.error("--point is only available for search")
+    if args.attack == "ForceRTL":
+        if args.targets is None: p.error("ForceRTL requires --targets, e.g. --targets 1,3")
+        parts = [part.strip() for part in args.targets.split(",")]
+        if not parts or any(not re.fullmatch(r"[0-9]+", part) for part in parts):
+            p.error("--targets must be a nonempty comma-separated list of drone IDs")
+        try: targets = [int(part) for part in parts]
+        except ValueError: p.error("--targets must contain valid integer drone IDs")
+        if len(targets) != len(set(targets)): p.error("--targets must not contain duplicates")
+        if any(target < 1 or target > args.drones for target in targets):
+            p.error("--targets must be within 1..--drones")
+        args.targets = sorted(targets)
+    elif args.targets is not None:
+        p.error("--targets is supported only with ForceRTL")
     if not math.isfinite(args.at) or args.at < 0 or (SUPPORTED[args.attack] and args.at >= SUPPORTED[args.attack]):
         p.error("--at must precede the attack's formation-relative cutoff")
     if not math.isfinite(args.timeout) or args.timeout <= 0: p.error("invalid --timeout")
@@ -96,13 +129,93 @@ def run(args):
         lock.unlink(missing_ok=True)
 
 
+def run_search(args, manifest, output, prepare, swarm, wait_for, drones_ready):
+    participants = list(range(1, args.drones + 1))
+    stopped = set()
+    origin = None
+    started = False
+    errors = []
+    manifest["search"] = dict(point_m=args.point, participants=participants, timeout_s=args.timeout)
+
+    def finished(snap, landing=False):
+        terminal = ("IDLE", "LANDED") if landing else ("LANDED",)
+        pending = {i for i in participants
+                   if not (fresh(d := snap.get(f"drone{i}")) and not d.get("armed")
+                           and d.get("flight") in terminal)}
+        if pending:
+            live = call(["docker", "ps", "--filter", "label=boeing3.drone",
+                         "--format", '{{.Label "boeing3.drone"}}'], check=False)
+            if live.returncode == 0:
+                stopped.update(pending - {int(i) for i in live.stdout.splitlines()})
+        return pending <= stopped
+
+    try:
+        prepare()
+        started = True
+        swarm("up", str(args.drones))
+        wait_for(drones_ready, 240, "Waiting for GPS and disarmed vehicles", health=False)
+        deadline = time.monotonic() + args.timeout
+        swarm("start", "search", str(args.drones))
+        origin = snapshot()["mission"]["params"]["origin"]
+        manifest["search"]["origin"] = origin
+        (output / "manifest.json").write_text(json.dumps(manifest, indent=2))
+        wait_for(finished, max(0, deadline - time.monotonic()), "Running search", health=False)
+    except (Exception, KeyboardInterrupt) as exc:
+        errors.append(f"{type(exc).__name__}: {exc}")
+        print(errors[-1], file=sys.stderr, flush=True)
+    finally:
+        if started:
+            try:
+                swarm("land")
+                wait_for(lambda snap: finished(snap, landing=True), 300, "Landing surviving drones", health=False)
+            except (Exception, KeyboardInterrupt) as exc:
+                errors.append(f"Landing: {exc}")
+            try:
+                (output / "final-state.json").write_text(json.dumps(snapshot(), indent=2))
+            except (Exception, KeyboardInterrupt) as exc:
+                errors.append(f"Final state: {exc}")
+            try:
+                swarm("down")
+            except (Exception, KeyboardInterrupt) as exc:
+                errors.append(f"Container cleanup: {exc}")
+
+    # Score after shutdown so SITL has finished writing the onboard logs.
+    result = dict(status="INSUFFICIENT DATA", point_m=args.point, incomplete_drones=participants)
+    if origin is not None:
+        scoring_input = dict(origin=origin, point=args.point, participants=participants, stopped=sorted(stopped))
+        try:
+            result = json.loads(helper("""import contextlib,json,sys
+sys.path.insert(0,'/opt/network')
+from search_mission import score_run
+with contextlib.redirect_stdout(sys.stderr):
+    result = score_run('/data', **json.load(sys.stdin))
+print(json.dumps(result))""", data=json.dumps(scoring_input), gcs=False))
+        except (Exception, KeyboardInterrupt) as exc:
+            errors.append(f"Flight log scoring: {exc}")
+
+    summary = result["status"]
+    if result.get("closest_drone") is not None:
+        summary += f". Closest pass was drone {result['closest_drone']} at {result['closest_distance_m']:.2f} m"
+    if result["incomplete_drones"]:
+        summary += ". Incomplete evidence for drones " + ", ".join(map(str, result["incomplete_drones"]))
+    report = dict(run=manifest["run"], search=result, stopped_drones=sorted(stopped), errors=errors)
+    (output / "report.json").write_text(json.dumps(report, indent=2))
+    (output / "report.md").write_text(f"# Search run {manifest['run']}\n\n{summary}\n\n"
+                                      + "```json\n" + json.dumps(report, indent=2) + "\n```\n")
+    for error in errors:
+        print(error, file=sys.stderr, flush=True)
+    print(f"{summary}\nReport: {output / 'report.md'}", flush=True)
+    return 0 if not errors and result["status"] == "SEARCH SUCCESS" else 1
+
+
 def run_owned(args):
     os.chdir(ROOT)
     call(["docker", "info"])
+    search = args.mission == "search"
     image_ids = {name: call(["docker", "image", "inspect", name, "--format", "{{.Id}}"]).stdout.strip() for name in (BASE, AIR)}
-    version = call(["docker", "run", "--rm", AIR, "bash", "-c", '"$UAVLNQ_SWARM_AIR_BIN" --protocolVersion=1']).stdout.strip()
-    if version != "swarm-air protocol 2 quiesce 1":
-        raise RuntimeError("Rebuild the UAVLnQ image: protocol 2 with quiesce support required")
+    if not search:
+        version = call(["docker", "run", "--rm", AIR, "bash", "-c", '"$UAVLNQ_SWARM_AIR_BIN" --protocolVersion=1']).stdout.strip()
+        require_radio_capabilities(version)
     existing = call(["docker", "ps", "--format", "{{.Names}}"]).stdout.splitlines()
     # Read-only inspection before claiming ownership or stopping anything.
     if any(n.startswith("boeing3-drone") for n in existing):
@@ -118,8 +231,9 @@ def run_owned(args):
     output = ROOT / "experiment-results" / run_id
     output.mkdir(parents=True)
     config = dict(run=run_id, attack=args.attack, at=args.at, position=args.position, phase="waiting")
+    if args.attack == "ForceRTL": config["targets"] = args.targets
     env = dict(os.environ, RADIO="ns3", SWARM_MANAGED="1", RADIO_RUN_ID=run_id,
-               RADIO_EXPERIMENT=CONTROL, RADIO_CAPACITY=str(args.drones))
+               RADIO_EXPERIMENT="" if search else CONTROL, RADIO_CAPACITY=str(args.drones))
     # The loss hook is deliberately absent from the public CLI. Test harness only.
     def swarm(*parts, check=True):
         r = subprocess.run(["bash", "network/swarm.sh", *parts], cwd=ROOT, env=env, text=True, capture_output=True, timeout=60)
@@ -159,7 +273,8 @@ def run_owned(args):
         raise TimeoutError(label)
     def drones_ready(s):
         return all(fresh(d := s.get(f"drone{i}")) and not d.get("armed") and d.get("autopilot") == "OK"
-                   and d.get("gps_fix", 0) >= 3 and d.get("radio_session") == [run_id, s.get("air", {}).get("epoch")]
+                   and d.get("gps_fix", 0) >= 3
+                   and (search or d.get("radio_session") == [run_id, s.get("air", {}).get("epoch")])
                    for i in range(1, args.drones+1))
     def landed(s):
         return all(fresh(d := s.get(f"drone{i}")) and not d.get("armed") and d.get("flight") in ("IDLE", "LANDED")
@@ -173,13 +288,21 @@ def run_owned(args):
             s.get(f"drone{i}", {}).get("radio_session") == [run_id, epoch]
             and s[f"drone{i}"].get("radio_received") == air.get("drones", {}).get(str(i), {}).get("received", 0)
             for i in range(1, args.drones+1))
-    try:
+    def prepare():
         swarm("down", check=False)
         helper("import sys;sys.path.insert(0,'/opt/network');from swarm_test import cmd_clean;sys.exit(cmd_clean(sys.argv[1]))",
-               f"/data/network/radio/{run_id}", gcs=False)
-        write_control(config, gcs=False)
+               f"/data/network/{'search' if search else 'radio'}/{run_id}", gcs=False)
+        if not search:
+            write_control(config, gcs=False)
         manifest["ardupilot"] = helper("from pathlib import Path;print(Path('/opt/ardupilot/.boeing3-ardupilot-tag').read_text().strip());print(Path('/opt/ardupilot/.boeing3-ardupilot-commit').read_text().strip())", gcs=False).strip()
         (output / "manifest.json").write_text(json.dumps(manifest, indent=2))
+
+    if search:
+        with timeline:
+            return run_search(args, manifest, output, prepare, swarm, wait_for, drones_ready)
+
+    try:
+        prepare()
         started = True
         swarm("up", str(args.drones))
         wait_for(lambda s: fresh(s.get("air")) and all(fresh(s.get(f"drone{i}")) for i in range(1,args.drones+1)), 20, "Waiting for processes", health=False)
@@ -234,10 +357,12 @@ def run_owned(args):
     if error: report["errors"].append(error)
     report["valid"] = not report["errors"]
     report["run"] = run_id
+    if args.attack == "ForceRTL": report["attack_targets"] = args.targets
     report["finished"] = time.time()
     (output / "report.json").write_text(json.dumps(report, indent=2))
     (output / "report.md").write_text(f"# Experiment {run_id}\n\nResult: {'VALID' if report['valid'] else 'INVALID'}\n\n"
         + f"Mission: {args.mission}; attack: {args.attack}; at {args.at}s after formation.\n\n"
+        + (f"ForceRTL targets: {', '.join(map(str, args.targets))}.\n\n" if args.attack == "ForceRTL" else "")
         + "GCS/QGC observation is outside the radio model. A valid run does not imply an attack succeeded.\n\n"
         + "```json\n" + json.dumps(report, indent=2) + "\n```\n")
     print(f"{'VALID' if report['valid'] else 'INVALID'}: {output / 'report.md'}", flush=True)
@@ -247,7 +372,7 @@ def run_owned(args):
 def main():
     args = parse_args(sys.argv[1:])
     if args.command == "attacks":
-        print("Supported: none; ForceRTL (targets 2,3, 1s interval, cutoff 100s); HeartbeatFlood (IDs 4–20, 0.05s interval, cutoff 180s).")
+        print("Supported: none; ForceRTL (requires --targets IDs, 1s interval, cutoff 100s); HeartbeatFlood (IDs 4–20, 0.05s interval, cutoff 180s).")
         print("All times are relative to formation readiness. Not integrated: " + LEGACY)
         return 0
     def interrupted(*_): raise KeyboardInterrupt("experiment interrupted")

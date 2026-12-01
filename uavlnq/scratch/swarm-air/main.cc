@@ -32,6 +32,7 @@ std::string prefix="172.28.0.", world="/data/world", status="/data/network/air.j
 std::string runId, epoch, experiment, evidenceRoot="/data/network/radio";
 std::string bindAddress="0.0.0.0", missionPath="/data/network/mission.json";
 std::string attackName="none", attackState="none";
+std::vector<uint32_t> attackTargets;
 uint16_t realPort=15000;
 uint64_t txCounter=0, deliveryCounter=0, bridgeDrops=0, rejected=0, simulatedDrops=0;
 std::set<int> blocked;
@@ -137,7 +138,7 @@ void PollRealSocket() {
 void EmitAttack() {
     if (cancelled||closed||invalid) return;
     attackState="emitting";
-    auto emissions=attackName=="ForceRTL" ? swarm_attacks::ForceRTL() : swarm_attacks::HeartbeatFlood(drones.size());
+    auto emissions=attackName=="ForceRTL" ? swarm_attacks::ForceRTL(attackTargets) : swarm_attacks::HeartbeatFlood(drones.size());
     for (const auto& e:emissions) Transmit(attacker,0,e.receiver,e.port,e.bytes);
     double cutoff=attackName=="ForceRTL" ? swarm_attacks::RTL_CUTOFF : swarm_attacks::FLOOD_CUTOFF;
     double interval=attackName=="ForceRTL" ? swarm_attacks::RTL_INTERVAL : swarm_attacks::FLOOD_INTERVAL;
@@ -161,7 +162,9 @@ void Control() {
             if (phase=="formation"&&!formation&&!cancelled) {
                 formation=true;formationAt=Simulator::Now().GetSeconds();Record(Base("formation_ack"));
                 if (attackName!="none") {
-                    attackState="scheduled";auto event=Base("attack_scheduled");event["at"]=at;Record(event);
+                    attackState="scheduled";auto event=Base("attack_scheduled");event["at"]=at;
+                    if(attackName=="ForceRTL")event["targets"]=attackTargets;
+                    Record(event);
                     attackEvent=Simulator::Schedule(Seconds(at),&EmitAttack);
                 }
             }
@@ -183,7 +186,7 @@ void WriteStatus() {
     Json j={{"node","air"},{"radio","ns-3 802.11a ad-hoc mesh"},{"protocol",2},{"run",runId},{"epoch",epoch},
         {"updated",WallNow()},{"monotonic_updated",Clock(CLOCK_MONOTONIC)},
         {"invalid",invalid},{"closed",closed},{"quiesced",quiesced},{"formation_ack",formation},{"formation_sim_time",formationAt},
-        {"attack",attackName},{"attack_state",attackState},{"bridge_drops",bridgeDrops},{"rejected",rejected},
+        {"attack",attackName},{"attack_state",attackState},{"attack_targets",attackTargets},{"bridge_drops",bridgeDrops},{"rejected",rejected},
         {"simulated_drops",simulatedDrops},{"max_lag_s",maxLag},{"drones",Json::object()}};
     for (size_t i=0;i<drones.size();++i) {
         const auto& d=drones[i];auto p=d.mobility->GetPosition();
@@ -212,7 +215,7 @@ int main(int argc,char** argv) {
     cmd.AddValue("txPower","Transmit power dBm",txPower);
     cmd.AddValue("lossExponent","Path loss exponent",exponent);
     cmd.AddValue("simTime","Maximum simulation time",simTime);cmd.Parse(argc,argv);
-    if (protocolVersion){std::cout<<"swarm-air protocol 2 quiesce 1"<<std::endl;return 0;}
+    if (protocolVersion){std::cout<<"swarm-air protocol 2 quiesce 1 target_selection 1"<<std::endl;return 0;}
     try {
         if(maxDrones<1||maxDrones>20)throw std::runtime_error("maxDrones must be 1..20");
         if(runId.empty())runId=NewId();
@@ -223,7 +226,17 @@ int main(int argc,char** argv) {
             attackName=j.at("attack");at=j.at("at");
             attackPosition=Vector(j.at("position").at(0),j.at("position").at(1),j.at("position").at(2));
             if(attackName!="none"&&attackName!="ForceRTL"&&attackName!="HeartbeatFlood")throw std::runtime_error("unsupported attack");
-            if(!std::isfinite(at)||at<0||(attackName=="ForceRTL"&&(maxDrones<3||at>=100))||(attackName=="HeartbeatFlood"&&at>=180))throw std::runtime_error("invalid attack timing/targets");
+            if(!std::isfinite(at)||at<0||(attackName=="ForceRTL"&&at>=100)||(attackName=="HeartbeatFlood"&&at>=180))throw std::runtime_error("invalid attack timing");
+            if(attackName=="ForceRTL"){
+                if(!j.contains("targets")||!j["targets"].is_array()||j["targets"].empty())throw std::runtime_error("ForceRTL requires nonempty targets");
+                std::set<uint32_t> seen;
+                for(const auto& target:j["targets"]){
+                    if(!target.is_number_integer()||target<1||target>maxDrones)throw std::runtime_error("target must be an integer within 1..maxDrones");
+                    auto id=target.get<uint32_t>();
+                    if(!seen.insert(id).second)throw std::runtime_error("duplicate target");
+                    attackTargets.push_back(id);
+                }
+            }else if(j.contains("targets"))throw std::runtime_error("targets are supported only with ForceRTL");
             attackState=attackName=="none"?"none":"waiting";
         }
         std::stringstream drops(dropReceivers);std::string item;

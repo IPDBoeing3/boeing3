@@ -494,7 +494,7 @@ void ExecuteForceDisarmAttack(Ptr<Socket> socket) {
 
 // Function to execute force return to land (return home) attack on drones 1 and 2
 void ExecuteForceRTLAttack(Ptr<Socket> socket) {
-    auto packets = swarm_attacks::ForceRTL();
+    auto packets = swarm_attacks::ForceRTL({2, 3});
     for (const auto& e : packets)
         socket->SendTo(Create<Packet>(e.bytes.data(), e.bytes.size()), 0,
                        InetSocketAddress(droneIpAddresses[e.receiver - 1], e.port));

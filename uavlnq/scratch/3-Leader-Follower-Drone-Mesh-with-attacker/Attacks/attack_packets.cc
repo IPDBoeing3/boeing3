@@ -73,9 +73,11 @@ std::vector<uint8_t> CreateHeartbeatPacket(uint8_t system_id) {
     return std::vector<uint8_t>(buffer, buffer + len);
 }
 namespace swarm_attacks {
-std::vector<Emission> ForceRTL() {
-    return {{2, 5551, CreateForcedReturnHomePacket(2)},
-            {3, 5552, CreateForcedReturnHomePacket(3)}};
+std::vector<Emission> ForceRTL(const std::vector<uint32_t>& targets) {
+    std::vector<Emission> out;
+    for (uint32_t target : targets)
+        out.push_back({target, static_cast<uint16_t>(5549 + target), CreateForcedReturnHomePacket(target)});
+    return out;
 }
 std::vector<Emission> HeartbeatFlood(uint32_t drones) {
     std::vector<Emission> out;

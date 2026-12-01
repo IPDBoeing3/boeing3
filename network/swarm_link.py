@@ -7,6 +7,7 @@ import random
 import socket
 import time
 
+from search_mission import sweep_waypoints
 from radio_bridge import RadioBridge, MAX_DATAGRAM
 from pymavlink import mavutil
 from pymavlink.dialects.v20 import ardupilotmega as mavlink2
@@ -386,6 +387,9 @@ class SwarmLink:
     def start_flight(self, name, params, joining=False):
         if self.flight not in ("IDLE", "LANDED"):
             return
+        search = params.get("pattern") == "search"
+        if search and (joining or SYSID not in params["participants"]):
+            return
         self.altitude = float(params.get("altitude_m", 20))
         self.follow_by = params.get("follow_by", "radio")
         # formation_turns: true = the V turns with the leader; false = the V keeps pointing north and slides along.
@@ -400,8 +404,11 @@ class SwarmLink:
             self.mission = {"name": name, "pattern": params.get("pattern", "square"),
                             "size": float(params.get("size_m", 100)), "laps": max(1, int(params.get("laps", 1))),
                             "speed": float(params.get("speed_ms", 5)), "route": params.get("route", [])}
+            if search:
+                self.mission["origin"] = params["origin"]
             self.change("WAIT_GPS", f"leading '{name}'")
         else:
+            self.mission = None
             self.change("SETUP_FOLLOW", f"{'joining' if joining else 'following'} '{name}' by {self.follow_by}")
 
     def go_home(self, why):
@@ -480,7 +487,8 @@ class SwarmLink:
 
         elif state == "MISSION":
             lat, lon, wp_alt = self.mission["points"][self.wp_index]
-            if pos and distance_m(pos.lat / 1e7, pos.lon / 1e7, lat, lon) < 3.0:
+            tolerance = 1.0 if self.mission["pattern"] == "search" else 3.0
+            if pos and distance_m(pos.lat / 1e7, pos.lon / 1e7, lat, lon) < tolerance:
                 self.wp_index += 1
                 if self.wp_index >= len(self.mission["points"]):
                     self.change("RETURNING", "route finished")
@@ -521,12 +529,22 @@ class SwarmLink:
         return self.altitude if SYSID == LEADER_ID else self.altitude - formation_spot(SYSID)[2]
 
     def build_route(self):
-        """Waypoints as (lat, lon, altitude), measured from where the leader took off."""
+        """Build the leader's waypoints as (latitude, longitude, altitude)."""
         lat0, lon0 = self.last_position_msg.lat / 1e7, self.last_position_msg.lon / 1e7
         m = self.mission
-        if m["pattern"] == "route" and m["route"]:
+        if m["pattern"] == "search":
+            lat0, lon0 = m["origin"]
+            legs = [(north, east, self.altitude) for north, east in sweep_waypoints()]
+        elif m["pattern"] == "route" and m["route"]:
             # Same format as UAVLnQ's mission files: metres east, metres north, metres up.
             legs = [(north, east, up) for east, north, up in m["route"]]
+        elif m["pattern"] == "triangle":
+            side = m["size"]
+            legs = [
+                (side, 0, self.altitude),
+                (side / 2, side * math.sqrt(3) / 2, self.altitude),
+                (0, 0, self.altitude),
+            ]
         else:
             s = m["size"]
             legs = [(s, 0, self.altitude), (s, s, self.altitude), (0, s, self.altitude), (0, 0, self.altitude)]
