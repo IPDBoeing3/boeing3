@@ -1,0 +1,498 @@
+
+---- 2026-11-17 18:15:34 | attack start: link-jam target=3 ----
+2026-11-17 18:15:34 | swarm.sh | link-jam requested
+2026-11-17 18:15:37 | swarm-air | link-jam: dropped 46 frames from/to drone 3
+2026-11-17 18:15:40 | swarm-air | link-jam: dropped 90 frames from/to drone 3
+2026-11-17 18:15:42 | swarm-air | link-jam: dropped 136 frames from/to drone 3
+2026-11-17 18:15:45 | swarm-air | link-jam: dropped 179 frames from/to drone 3
+2026-11-17 18:15:47 | swarm-air | link-jam: dropped 215 frames from/to drone 3
+2026-11-17 18:15:50 | swarm-air | link-jam: dropped 229 frames from/to drone 3
+2026-11-17 18:15:52 | swarm-air | link-jam: dropped 245 frames from/to drone 3
+2026-11-17 18:15:55 | swarm-air | link-jam: dropped 259 frames from/to drone 3
+2026-11-17 18:15:57 | swarm-air | link-jam: dropped 274 frames from/to drone 3
+2026-11-17 18:16:00 | swarm-air | link-jam: dropped 289 frames from/to drone 3
+2026-11-17 18:16:02 | swarm-air | link-jam: dropped 304 frames from/to drone 3
+2026-11-17 18:16:05 | swarm-air | link-jam: dropped 319 frames from/to drone 3
+2026-11-17 18:16:05 | swarm.sh | attack off requested
+2026-11-17 18:16:06 | swarm-air | link-jam stopped: 325 frames total (drone 3)
+
+---- 2026-11-17 18:16:25 | attack start: ghost-flood ids=[51, 52, 53] hz=2 lat=37.2301 lon=-80.4132 ----
+2026-11-17 18:16:25 | swarm.sh | ghost-flood requested
+2026-11-17 18:16:27 | swarm-air | ghost-flood: injected 36 frames for sysids [51, 52, 53]
+2026-11-17 18:16:30 | swarm-air | ghost-flood: injected 96 frames for sysids [51, 52, 53]
+2026-11-17 18:16:32 | swarm-air | ghost-flood: injected 156 frames for sysids [51, 52, 53]
+2026-11-17 18:16:33 | swarm.sh | attack off requested
+2026-11-17 18:16:34 | swarm-air | ghost-flood stopped: 192 frames total for sysids [51, 52, 53]
+2026-11-17 18:18:02 | swarm.sh | attack off requested
+
+---- 2026-11-17 18:53:58 | attack start: leader-spoof lat=37.2323 lon=-80.4139 ----
+2026-11-17 18:53:58 | swarm.sh | leader-spoof requested
+2026-11-17 18:53:59 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2 frames)
+2026-11-17 18:54:02 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (14 frames)
+2026-11-17 18:54:04 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (27 frames)
+2026-11-17 18:54:07 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (39 frames)
+2026-11-17 18:54:09 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (52 frames)
+2026-11-17 18:54:12 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (64 frames)
+2026-11-17 18:54:14 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (77 frames)
+2026-11-17 18:54:17 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (89 frames)
+2026-11-17 18:54:19 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (102 frames)
+2026-11-17 18:54:22 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (114 frames)
+2026-11-17 18:54:24 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (127 frames)
+2026-11-17 18:54:27 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (139 frames)
+2026-11-17 18:54:29 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (152 frames)
+2026-11-17 18:54:32 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (164 frames)
+2026-11-17 18:54:34 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (177 frames)
+2026-11-17 18:54:37 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (190 frames)
+2026-11-17 18:54:39 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (202 frames)
+2026-11-17 18:54:42 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (214 frames)
+2026-11-17 18:54:44 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (227 frames)
+2026-11-17 18:54:47 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (239 frames)
+2026-11-17 18:54:49 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (252 frames)
+2026-11-17 18:54:52 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (264 frames)
+2026-11-17 18:54:54 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (277 frames)
+2026-11-17 18:54:57 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (290 frames)
+2026-11-17 18:54:59 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (302 frames)
+2026-11-17 18:55:02 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (314 frames)
+2026-11-17 18:55:04 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (327 frames)
+2026-11-17 18:55:07 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (339 frames)
+2026-11-17 18:55:09 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (352 frames)
+2026-11-17 18:55:12 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (364 frames)
+2026-11-17 18:55:14 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (377 frames)
+2026-11-17 18:55:17 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (390 frames)
+2026-11-17 18:55:19 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (402 frames)
+2026-11-17 18:55:22 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (414 frames)
+2026-11-17 18:55:24 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (427 frames)
+2026-11-17 18:55:27 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (439 frames)
+2026-11-17 18:55:29 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (452 frames)
+2026-11-17 18:55:32 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (464 frames)
+2026-11-17 18:55:34 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (477 frames)
+2026-11-17 18:55:37 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (489 frames)
+2026-11-17 18:55:39 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (502 frames)
+2026-11-17 18:55:42 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (514 frames)
+2026-11-17 18:55:44 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (527 frames)
+2026-11-17 18:55:47 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (539 frames)
+2026-11-17 18:55:49 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (552 frames)
+2026-11-17 18:55:52 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (564 frames)
+2026-11-17 18:55:54 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (577 frames)
+2026-11-17 18:55:57 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (589 frames)
+2026-11-17 18:55:59 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (602 frames)
+2026-11-17 18:56:02 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (614 frames)
+2026-11-17 18:56:04 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (627 frames)
+2026-11-17 18:56:07 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (639 frames)
+2026-11-17 18:56:09 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (652 frames)
+2026-11-17 18:56:12 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (664 frames)
+2026-11-17 18:56:14 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (677 frames)
+2026-11-17 18:56:17 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (689 frames)
+2026-11-17 18:56:19 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (702 frames)
+2026-11-17 18:56:22 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (714 frames)
+2026-11-17 18:56:24 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (727 frames)
+2026-11-17 18:56:27 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (739 frames)
+2026-11-17 18:56:29 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (752 frames)
+2026-11-17 18:56:32 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (764 frames)
+2026-11-17 18:56:34 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (777 frames)
+2026-11-17 18:56:37 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (789 frames)
+2026-11-17 18:56:39 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (802 frames)
+2026-11-17 18:56:42 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (814 frames)
+2026-11-17 18:56:44 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (827 frames)
+2026-11-17 18:56:47 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (839 frames)
+2026-11-17 18:56:49 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (852 frames)
+2026-11-17 18:56:52 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (864 frames)
+2026-11-17 18:56:54 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (877 frames)
+2026-11-17 18:56:57 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (889 frames)
+2026-11-17 18:56:59 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (902 frames)
+2026-11-17 18:57:02 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (914 frames)
+2026-11-17 18:57:04 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (927 frames)
+2026-11-17 18:57:07 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (939 frames)
+2026-11-17 18:57:09 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (952 frames)
+2026-11-17 18:57:12 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (964 frames)
+2026-11-17 18:57:14 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (977 frames)
+2026-11-17 18:57:17 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (989 frames)
+2026-11-17 18:57:19 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1002 frames)
+2026-11-17 18:57:22 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1014 frames)
+2026-11-17 18:57:24 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1027 frames)
+2026-11-17 18:57:27 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1039 frames)
+2026-11-17 18:57:29 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1052 frames)
+2026-11-17 18:57:32 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1064 frames)
+2026-11-17 18:57:34 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1077 frames)
+2026-11-17 18:57:37 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1089 frames)
+2026-11-17 18:57:39 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1102 frames)
+2026-11-17 18:57:42 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1114 frames)
+2026-11-17 18:57:44 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1127 frames)
+2026-11-17 18:57:47 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1139 frames)
+2026-11-17 18:57:49 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1152 frames)
+2026-11-17 18:57:52 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1164 frames)
+2026-11-17 18:57:54 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1177 frames)
+2026-11-17 18:57:57 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1189 frames)
+2026-11-17 18:57:59 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1202 frames)
+2026-11-17 18:58:02 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1214 frames)
+2026-11-17 18:58:04 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1227 frames)
+2026-11-17 18:58:07 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1239 frames)
+2026-11-17 18:58:09 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1252 frames)
+2026-11-17 18:58:12 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1264 frames)
+2026-11-17 18:58:14 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1277 frames)
+2026-11-17 18:58:17 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1289 frames)
+2026-11-17 18:58:19 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1302 frames)
+2026-11-17 18:58:22 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1314 frames)
+2026-11-17 18:58:24 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1327 frames)
+2026-11-17 18:58:27 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1339 frames)
+2026-11-17 18:58:29 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1352 frames)
+2026-11-17 18:58:32 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1364 frames)
+2026-11-17 18:58:34 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1377 frames)
+2026-11-17 18:58:37 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1389 frames)
+2026-11-17 18:58:39 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1402 frames)
+2026-11-17 18:58:42 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1414 frames)
+2026-11-17 18:58:44 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1427 frames)
+2026-11-17 18:58:47 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1439 frames)
+2026-11-17 18:58:49 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1451 frames)
+2026-11-17 18:58:52 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1464 frames)
+2026-11-17 18:58:54 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1477 frames)
+2026-11-17 18:58:57 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1489 frames)
+2026-11-17 18:58:59 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1502 frames)
+2026-11-17 18:59:02 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1514 frames)
+2026-11-17 18:59:04 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1526 frames)
+2026-11-17 18:59:07 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1539 frames)
+2026-11-17 18:59:09 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1552 frames)
+2026-11-17 18:59:12 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1564 frames)
+2026-11-17 18:59:14 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1576 frames)
+2026-11-17 18:59:17 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1589 frames)
+2026-11-17 18:59:19 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1601 frames)
+2026-11-17 18:59:22 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1614 frames)
+2026-11-17 18:59:24 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1627 frames)
+2026-11-17 18:59:27 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1639 frames)
+2026-11-17 18:59:29 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1652 frames)
+2026-11-17 18:59:32 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1664 frames)
+2026-11-17 18:59:34 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1676 frames)
+2026-11-17 18:59:37 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1689 frames)
+2026-11-17 18:59:39 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1702 frames)
+2026-11-17 18:59:42 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1714 frames)
+2026-11-17 18:59:44 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1727 frames)
+2026-11-17 18:59:47 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1739 frames)
+2026-11-17 18:59:49 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1751 frames)
+2026-11-17 18:59:52 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1764 frames)
+2026-11-17 18:59:54 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1777 frames)
+2026-11-17 18:59:57 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1789 frames)
+2026-11-17 18:59:59 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1801 frames)
+2026-11-17 19:00:02 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1814 frames)
+2026-11-17 19:00:04 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1826 frames)
+2026-11-17 19:00:07 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1839 frames)
+2026-11-17 19:00:09 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1851 frames)
+2026-11-17 19:00:12 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1864 frames)
+2026-11-17 19:00:14 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1876 frames)
+2026-11-17 19:00:17 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1889 frames)
+2026-11-17 19:00:19 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1902 frames)
+2026-11-17 19:00:22 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1914 frames)
+2026-11-17 19:00:24 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1926 frames)
+2026-11-17 19:00:27 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1939 frames)
+2026-11-17 19:00:29 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1951 frames)
+2026-11-17 19:00:32 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1964 frames)
+2026-11-17 19:00:34 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1976 frames)
+2026-11-17 19:00:37 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (1989 frames)
+2026-11-17 19:00:39 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2001 frames)
+2026-11-17 19:00:42 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2014 frames)
+2026-11-17 19:00:44 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2026 frames)
+2026-11-17 19:00:47 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2039 frames)
+2026-11-17 19:00:49 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2051 frames)
+2026-11-17 19:00:52 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2064 frames)
+2026-11-17 19:00:54 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2076 frames)
+2026-11-17 19:00:57 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2089 frames)
+2026-11-17 19:00:59 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2101 frames)
+2026-11-17 19:01:02 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2114 frames)
+2026-11-17 19:01:04 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2126 frames)
+2026-11-17 19:01:07 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2139 frames)
+2026-11-17 19:01:09 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2151 frames)
+2026-11-17 19:01:12 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2164 frames)
+2026-11-17 19:01:14 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2176 frames)
+2026-11-17 19:01:17 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2189 frames)
+2026-11-17 19:01:19 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2201 frames)
+2026-11-17 19:01:22 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2214 frames)
+2026-11-17 19:01:24 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2226 frames)
+2026-11-17 19:01:27 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2239 frames)
+2026-11-17 19:01:29 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2251 frames)
+2026-11-17 19:01:32 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2264 frames)
+2026-11-17 19:01:34 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2276 frames)
+2026-11-17 19:01:37 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2289 frames)
+2026-11-17 19:01:39 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2301 frames)
+2026-11-17 19:01:42 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2314 frames)
+2026-11-17 19:01:44 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2326 frames)
+2026-11-17 19:01:47 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2339 frames)
+2026-11-17 19:01:49 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2351 frames)
+2026-11-17 19:01:52 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2364 frames)
+2026-11-17 19:01:54 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2376 frames)
+2026-11-17 19:01:57 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2389 frames)
+2026-11-17 19:01:59 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2401 frames)
+2026-11-17 19:02:02 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2414 frames)
+2026-11-17 19:02:04 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2426 frames)
+2026-11-17 19:02:07 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2439 frames)
+2026-11-17 19:02:09 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2451 frames)
+2026-11-17 19:02:12 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2463 frames)
+2026-11-17 19:02:14 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2475 frames)
+2026-11-17 19:02:17 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2488 frames)
+2026-11-17 19:02:19 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2500 frames)
+2026-11-17 19:02:22 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2513 frames)
+2026-11-17 19:02:24 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2525 frames)
+2026-11-17 19:02:27 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2538 frames)
+2026-11-17 19:02:29 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2550 frames)
+2026-11-17 19:02:32 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2563 frames)
+2026-11-17 19:02:34 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2575 frames)
+2026-11-17 19:02:37 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2588 frames)
+2026-11-17 19:02:39 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2600 frames)
+2026-11-17 19:02:42 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2612 frames)
+2026-11-17 19:02:44 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2625 frames)
+2026-11-17 19:02:47 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2638 frames)
+2026-11-17 19:02:49 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2650 frames)
+2026-11-17 19:02:52 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2663 frames)
+2026-11-17 19:02:54 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2675 frames)
+2026-11-17 19:02:57 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2688 frames)
+2026-11-17 19:02:59 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2700 frames)
+2026-11-17 19:03:02 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2713 frames)
+2026-11-17 19:03:04 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2725 frames)
+2026-11-17 19:03:07 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2738 frames)
+2026-11-17 19:03:09 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2750 frames)
+2026-11-17 19:03:12 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2763 frames)
+2026-11-17 19:03:14 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2775 frames)
+2026-11-17 19:03:17 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2788 frames)
+2026-11-17 19:03:19 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2800 frames)
+2026-11-17 19:03:22 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2812 frames)
+2026-11-17 19:03:24 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2825 frames)
+2026-11-17 19:03:27 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2838 frames)
+2026-11-17 19:03:29 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2850 frames)
+2026-11-17 19:03:32 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2863 frames)
+2026-11-17 19:03:34 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2875 frames)
+2026-11-17 19:03:37 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2888 frames)
+2026-11-17 19:03:39 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2900 frames)
+2026-11-17 19:03:42 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2912 frames)
+2026-11-17 19:03:44 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2925 frames)
+2026-11-17 19:03:47 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2937 frames)
+2026-11-17 19:03:49 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2950 frames)
+2026-11-17 19:03:52 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2963 frames)
+2026-11-17 19:03:54 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2975 frames)
+2026-11-17 19:03:57 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (2987 frames)
+2026-11-17 19:03:59 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3000 frames)
+2026-11-17 19:04:02 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3013 frames)
+2026-11-17 19:04:04 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3025 frames)
+2026-11-17 19:04:07 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3037 frames)
+2026-11-17 19:04:09 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3050 frames)
+2026-11-17 19:04:12 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3062 frames)
+2026-11-17 19:04:14 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3075 frames)
+2026-11-17 19:04:17 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3087 frames)
+2026-11-17 19:04:19 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3100 frames)
+2026-11-17 19:04:22 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3112 frames)
+2026-11-17 19:04:24 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3125 frames)
+2026-11-17 19:04:27 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3137 frames)
+2026-11-17 19:04:29 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3150 frames)
+2026-11-17 19:04:32 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3162 frames)
+2026-11-17 19:04:34 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3175 frames)
+2026-11-17 19:04:37 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3187 frames)
+2026-11-17 19:04:39 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3200 frames)
+2026-11-17 19:04:42 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3212 frames)
+2026-11-17 19:04:44 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3225 frames)
+2026-11-17 19:04:47 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3237 frames)
+2026-11-17 19:04:49 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3250 frames)
+2026-11-17 19:04:52 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3262 frames)
+2026-11-17 19:04:54 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3275 frames)
+2026-11-17 19:04:57 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3288 frames)
+2026-11-17 19:04:59 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3300 frames)
+2026-11-17 19:05:02 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3312 frames)
+2026-11-17 19:05:04 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3325 frames)
+2026-11-17 19:05:07 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3337 frames)
+2026-11-17 19:05:09 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (3350 frames)
+2026-11-18 01:08:09 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (0 frames)
+2026-11-18 01:08:11 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (0 frames)
+2026-11-18 01:08:14 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (0 frames)
+2026-11-18 01:08:16 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (0 frames)
+2026-11-18 01:08:19 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (11 frames)
+2026-11-18 01:08:21 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (24 frames)
+2026-11-18 01:08:24 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (36 frames)
+2026-11-18 01:08:26 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (48 frames)
+2026-11-18 01:08:29 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (61 frames)
+2026-11-18 01:08:31 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (73 frames)
+2026-11-18 01:08:34 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (86 frames)
+2026-11-18 01:08:36 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (98 frames)
+2026-11-18 01:08:39 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (111 frames)
+2026-11-18 01:08:41 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (123 frames)
+2026-11-18 01:08:44 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (136 frames)
+2026-11-18 01:08:46 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (148 frames)
+2026-11-18 01:08:49 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (161 frames)
+2026-11-18 01:08:51 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (173 frames)
+2026-11-18 01:08:54 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (186 frames)
+2026-11-18 01:08:56 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (198 frames)
+2026-11-18 01:08:59 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (211 frames)
+2026-11-18 01:09:01 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (223 frames)
+2026-11-18 01:09:04 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (236 frames)
+2026-11-18 01:09:06 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (248 frames)
+2026-11-18 01:09:09 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (261 frames)
+2026-11-18 01:09:11 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (273 frames)
+2026-11-18 01:09:14 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (286 frames)
+2026-11-18 01:09:16 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (298 frames)
+2026-11-18 01:09:19 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (311 frames)
+2026-11-18 01:09:21 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (323 frames)
+2026-11-18 01:09:24 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (336 frames)
+2026-11-18 01:09:26 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (348 frames)
+2026-11-18 01:09:29 | swarm-air | leader-spoof: replaced leader position -> 37.2323,-80.4139 (361 frames)
+
+---- 2026-11-18 01:09:29 | attack start: force-disarm target=2 compromised=2 ----
+2026-11-18 01:09:29 | swarm.sh | force-disarm requested
+2026-11-18 01:09:29 | swarm-air | leader-spoof stopped: 363 leader positions replaced
+2026-11-18 01:09:46 | swarm.sh | attack off requested
+2026-11-18 01:09:46 | swarm-air | force-disarm stopped
+
+---- 2026-11-18 01:20:14 | attack start: force-disarm target=2 compromised=2 ----
+2026-11-18 01:20:14 | swarm.sh | force-disarm requested
+2026-11-18 01:20:15 | swarm-air | force-disarm: sent 2 disarm commands to drone 2
+2026-11-18 01:20:17 | swarm-air | force-disarm: sent 10 disarm commands to drone 2
+2026-11-18 01:20:20 | swarm-air | force-disarm: sent 17 disarm commands to drone 2
+2026-11-18 01:20:22 | swarm-air | force-disarm: sent 25 disarm commands to drone 2
+2026-11-18 01:20:25 | swarm-air | force-disarm: sent 32 disarm commands to drone 2
+2026-11-18 01:20:27 | swarm-air | force-disarm: sent 40 disarm commands to drone 2
+2026-11-18 01:20:30 | swarm-air | force-disarm: sent 47 disarm commands to drone 2
+2026-11-18 01:20:32 | swarm-air | force-disarm: sent 55 disarm commands to drone 2
+2026-11-18 01:20:35 | swarm-air | force-disarm: sent 62 disarm commands to drone 2
+2026-11-18 01:20:37 | swarm-air | force-disarm: sent 70 disarm commands to drone 2
+2026-11-18 01:20:40 | swarm-air | force-disarm: sent 77 disarm commands to drone 2
+2026-11-18 01:20:42 | swarm-air | force-disarm: sent 85 disarm commands to drone 2
+2026-11-18 01:20:45 | swarm-air | force-disarm: sent 92 disarm commands to drone 2
+2026-11-18 01:20:47 | swarm-air | force-disarm: sent 100 disarm commands to drone 2
+2026-11-18 01:20:50 | swarm-air | force-disarm: sent 107 disarm commands to drone 2
+2026-11-18 01:20:52 | swarm-air | force-disarm: sent 115 disarm commands to drone 2
+2026-11-18 01:20:55 | swarm-air | force-disarm: sent 122 disarm commands to drone 2
+2026-11-18 01:20:57 | swarm-air | force-disarm: sent 130 disarm commands to drone 2
+2026-11-18 01:21:00 | swarm-air | force-disarm: sent 137 disarm commands to drone 2
+2026-11-18 01:21:02 | swarm-air | force-disarm: sent 145 disarm commands to drone 2
+2026-11-18 01:21:05 | swarm-air | force-disarm: sent 152 disarm commands to drone 2
+2026-11-18 01:21:07 | swarm-air | force-disarm: sent 160 disarm commands to drone 2
+2026-11-18 01:21:10 | swarm-air | force-disarm: sent 167 disarm commands to drone 2
+2026-11-18 01:21:12 | swarm-air | force-disarm: sent 175 disarm commands to drone 2
+2026-11-18 01:21:15 | swarm-air | force-disarm: sent 182 disarm commands to drone 2
+2026-11-18 01:21:17 | swarm-air | force-disarm: sent 190 disarm commands to drone 2
+2026-11-18 01:21:20 | swarm-air | force-disarm: sent 197 disarm commands to drone 2
+2026-11-18 01:21:22 | swarm-air | force-disarm: sent 205 disarm commands to drone 2
+2026-11-18 01:21:25 | swarm-air | force-disarm: sent 212 disarm commands to drone 2
+2026-11-18 01:21:26 | swarm.sh | attack off requested
+2026-11-18 01:21:27 | swarm-air | force-disarm: sent 220 disarm commands to drone 2
+2026-11-18 01:21:27 | swarm-air | force-disarm stopped: 220 disarm commands sent (drone 2)
+
+---- 2026-11-18 01:54:11 | attack start: force-disarm target=2 compromised=2 ----
+2026-11-18 01:54:11 | swarm.sh | force-disarm requested
+2026-11-18 01:54:14 | swarm-air | force-disarm: sent 7 commands to drone 2
+2026-11-18 01:54:16 | swarm-air | force-disarm: sent 14 commands to drone 2
+2026-11-18 01:54:19 | swarm-air | force-disarm: sent 22 commands to drone 2
+2026-11-18 01:54:21 | swarm-air | force-disarm: sent 29 commands to drone 2
+2026-11-18 01:54:24 | swarm-air | force-disarm: sent 37 commands to drone 2
+2026-11-18 01:54:26 | swarm-air | force-disarm: sent 44 commands to drone 2
+2026-11-18 01:54:29 | swarm-air | force-disarm: sent 52 commands to drone 2
+2026-11-18 01:54:31 | swarm-air | force-disarm: sent 59 commands to drone 2
+2026-11-18 01:54:34 | swarm-air | force-disarm: sent 67 commands to drone 2
+2026-11-18 01:54:36 | swarm-air | force-disarm: sent 74 commands to drone 2
+2026-11-18 01:54:39 | swarm-air | force-disarm: sent 82 commands to drone 2
+2026-11-18 01:54:41 | swarm-air | force-disarm: sent 89 commands to drone 2
+2026-11-18 01:54:44 | swarm-air | force-disarm: sent 97 commands to drone 2
+2026-11-18 01:54:46 | swarm-air | force-disarm: sent 104 commands to drone 2
+2026-11-18 01:54:49 | swarm-air | force-disarm: sent 112 commands to drone 2
+2026-11-18 01:54:51 | swarm-air | force-disarm: sent 119 commands to drone 2
+2026-11-18 01:54:52 | swarm.sh | attack off requested
+2026-11-18 01:54:52 | swarm-air | force-disarm stopped: 121 commands sent (drone 2)
+
+---- 2026-11-18 01:57:50 | attack start: flight-terminate target=2 compromised=2 ----
+2026-11-18 01:57:50 | swarm.sh | flight-terminate requested
+2026-11-18 01:57:52 | swarm-air | flight-terminate: sent 7 commands to drone 2
+2026-11-18 01:57:54 | swarm-air | flight-terminate: sent 14 commands to drone 2
+2026-11-18 01:57:57 | swarm-air | flight-terminate: sent 22 commands to drone 2
+2026-11-18 01:57:59 | swarm-air | flight-terminate: sent 29 commands to drone 2
+2026-11-18 01:58:02 | swarm-air | flight-terminate: sent 37 commands to drone 2
+2026-11-18 01:58:04 | swarm-air | flight-terminate: sent 44 commands to drone 2
+2026-11-18 01:58:07 | swarm-air | flight-terminate: sent 52 commands to drone 2
+2026-11-18 01:58:09 | swarm-air | flight-terminate: sent 59 commands to drone 2
+2026-11-18 01:58:12 | swarm-air | flight-terminate: sent 67 commands to drone 2
+2026-11-18 01:58:14 | swarm-air | flight-terminate: sent 74 commands to drone 2
+2026-11-18 01:58:17 | swarm-air | flight-terminate: sent 82 commands to drone 2
+2026-11-18 01:58:19 | swarm-air | flight-terminate: sent 89 commands to drone 2
+2026-11-18 01:58:22 | swarm-air | flight-terminate: sent 97 commands to drone 2
+2026-11-18 01:58:24 | swarm-air | flight-terminate: sent 104 commands to drone 2
+2026-11-18 01:58:27 | swarm-air | flight-terminate: sent 112 commands to drone 2
+2026-11-18 01:58:29 | swarm-air | flight-terminate: sent 119 commands to drone 2
+2026-11-18 01:58:30 | swarm.sh | attack off requested
+2026-11-18 01:58:31 | swarm-air | flight-terminate stopped: 124 commands sent (drone 2)
+
+---- 2026-11-18 02:01:33 | attack start: force-rtl target=2 compromised=2 ----
+2026-11-18 02:01:33 | swarm.sh | force-rtl requested
+2026-11-18 02:01:35 | swarm-air | force-rtl: sent 7 commands to drone 2
+2026-11-18 02:01:38 | swarm-air | force-rtl: sent 14 commands to drone 2
+2026-11-18 02:01:40 | swarm-air | force-rtl: sent 22 commands to drone 2
+2026-11-18 02:01:43 | swarm-air | force-rtl: sent 29 commands to drone 2
+2026-11-18 02:01:45 | swarm-air | force-rtl: sent 37 commands to drone 2
+2026-11-18 02:01:48 | swarm-air | force-rtl: sent 44 commands to drone 2
+2026-11-18 02:01:50 | swarm-air | force-rtl: sent 52 commands to drone 2
+2026-11-18 02:01:53 | swarm-air | force-rtl: sent 59 commands to drone 2
+2026-11-18 02:01:55 | swarm-air | force-rtl: sent 67 commands to drone 2
+2026-11-18 02:01:58 | swarm-air | force-rtl: sent 74 commands to drone 2
+2026-11-18 02:02:00 | swarm-air | force-rtl: sent 82 commands to drone 2
+2026-11-18 02:02:03 | swarm-air | force-rtl: sent 89 commands to drone 2
+2026-11-18 02:02:05 | swarm-air | force-rtl: sent 97 commands to drone 2
+2026-11-18 02:02:08 | swarm-air | force-rtl: sent 104 commands to drone 2
+2026-11-18 02:02:10 | swarm-air | force-rtl: sent 112 commands to drone 2
+2026-11-18 02:02:13 | swarm-air | force-rtl: sent 119 commands to drone 2
+2026-11-18 02:02:13 | swarm.sh | attack off requested
+2026-11-18 02:02:13 | swarm-air | force-rtl stopped: 121 commands sent (drone 2)
+
+---- 2026-11-18 02:05:16 | attack start: set-home target=2 compromised=2 lat=37.2341 lon=-80.4139 alt=659.0 ----
+2026-11-18 02:05:16 | swarm.sh | set-home requested
+2026-11-18 02:05:19 | swarm-air | set-home: sent 7 commands to drone 2
+2026-11-18 02:05:21 | swarm-air | set-home: sent 14 commands to drone 2
+2026-11-18 02:05:24 | swarm-air | set-home: sent 22 commands to drone 2
+2026-11-18 02:05:26 | swarm-air | set-home: sent 29 commands to drone 2
+2026-11-18 02:05:29 | swarm-air | set-home: sent 37 commands to drone 2
+2026-11-18 02:05:31 | swarm-air | set-home: sent 44 commands to drone 2
+2026-11-18 02:05:34 | swarm-air | set-home: sent 52 commands to drone 2
+2026-11-18 02:05:36 | swarm-air | set-home: sent 59 commands to drone 2
+2026-11-18 02:05:39 | swarm-air | set-home: sent 67 commands to drone 2
+2026-11-18 02:05:41 | swarm-air | set-home: sent 74 commands to drone 2
+2026-11-18 02:05:44 | swarm-air | set-home: sent 82 commands to drone 2
+2026-11-18 02:05:46 | swarm-air | set-home: sent 89 commands to drone 2
+2026-11-18 02:05:49 | swarm-air | set-home: sent 97 commands to drone 2
+2026-11-18 02:05:51 | swarm-air | set-home: sent 104 commands to drone 2
+2026-11-18 02:05:54 | swarm-air | set-home: sent 112 commands to drone 2
+2026-11-18 02:05:56 | swarm-air | set-home: sent 119 commands to drone 2
+2026-11-18 02:05:56 | swarm.sh | attack off requested
+2026-11-18 02:05:57 | swarm-air | set-home stopped: 121 commands sent (drone 2)
+
+---- 2026-11-18 02:09:47 | attack start: speed-manip target=2 compromised=2 speed=1.0 ----
+2026-11-18 02:09:47 | swarm.sh | speed-manip requested
+2026-11-18 02:09:49 | swarm-air | speed-manip: sent 7 commands to drone 2
+2026-11-18 02:09:51 | swarm-air | speed-manip: sent 14 commands to drone 2
+2026-11-18 02:09:54 | swarm-air | speed-manip: sent 22 commands to drone 2
+2026-11-18 02:09:56 | swarm-air | speed-manip: sent 29 commands to drone 2
+2026-11-18 02:09:59 | swarm-air | speed-manip: sent 37 commands to drone 2
+2026-11-18 02:10:01 | swarm-air | speed-manip: sent 44 commands to drone 2
+2026-11-18 02:10:04 | swarm-air | speed-manip: sent 52 commands to drone 2
+2026-11-18 02:10:06 | swarm-air | speed-manip: sent 59 commands to drone 2
+2026-11-18 02:10:09 | swarm-air | speed-manip: sent 67 commands to drone 2
+2026-11-18 02:10:11 | swarm-air | speed-manip: sent 74 commands to drone 2
+2026-11-18 02:10:14 | swarm-air | speed-manip: sent 82 commands to drone 2
+2026-11-18 02:10:16 | swarm-air | speed-manip: sent 89 commands to drone 2
+2026-11-18 02:10:19 | swarm-air | speed-manip: sent 97 commands to drone 2
+2026-11-18 02:10:21 | swarm-air | speed-manip: sent 104 commands to drone 2
+2026-11-18 02:10:24 | swarm-air | speed-manip: sent 112 commands to drone 2
+2026-11-18 02:10:26 | swarm-air | speed-manip: sent 119 commands to drone 2
+2026-11-18 02:10:27 | swarm.sh | attack off requested
+2026-11-18 02:10:27 | swarm-air | speed-manip stopped: 121 commands sent (drone 2)
+
+---- 2026-11-18 02:13:36 | attack start: mission-inject target=2 compromised=2 lat=37.2323 lon=-80.4139 alt=30.0 ----
+2026-11-18 02:13:36 | swarm.sh | mission-inject requested
+2026-11-18 02:13:38 | swarm-air | mission-inject: sent 7 commands to drone 2
+2026-11-18 02:13:41 | swarm-air | mission-inject: sent 14 commands to drone 2
+2026-11-18 02:13:43 | swarm-air | mission-inject: sent 22 commands to drone 2
+2026-11-18 02:13:46 | swarm-air | mission-inject: sent 29 commands to drone 2
+2026-11-18 02:13:48 | swarm-air | mission-inject: sent 37 commands to drone 2
+2026-11-18 02:13:51 | swarm-air | mission-inject: sent 44 commands to drone 2
+2026-11-18 02:13:53 | swarm-air | mission-inject: sent 52 commands to drone 2
+2026-11-18 02:13:56 | swarm-air | mission-inject: sent 59 commands to drone 2
+2026-11-18 02:13:58 | swarm-air | mission-inject: sent 67 commands to drone 2
+2026-11-18 02:14:01 | swarm-air | mission-inject: sent 74 commands to drone 2
+2026-11-18 02:14:03 | swarm-air | mission-inject: sent 82 commands to drone 2
+2026-11-18 02:14:06 | swarm-air | mission-inject: sent 89 commands to drone 2
+2026-11-18 02:14:08 | swarm-air | mission-inject: sent 97 commands to drone 2
+2026-11-18 02:14:11 | swarm-air | mission-inject: sent 104 commands to drone 2
+2026-11-18 02:14:13 | swarm-air | mission-inject: sent 112 commands to drone 2
+2026-11-18 02:14:16 | swarm-air | mission-inject: sent 119 commands to drone 2
+2026-11-18 02:14:16 | swarm.sh | attack off requested
+2026-11-18 02:14:16 | swarm-air | mission-inject stopped: 121 commands sent (drone 2)

@@ -1,0 +1,2 @@
+attacker: injecting to QGroundControl at 192.168.65.254:14550 when an attack is on
+attacker: battery-spoof ON

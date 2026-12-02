@@ -1,0 +1,73 @@
+drone2: also sending to QGroundControl at 192.168.65.254:14550
+drone2: swarm link on 172.28.0.12, radio: UAVLnQ's ns-3 Wi-Fi mesh at 172.28.0.100, port 15000
+drone2: autopilot waiting | IDLE | hears nobody
+drone2 autopilot: Barometer 1 calibration complete
+drone2 autopilot: Barometer 2 calibration complete
+drone2 autopilot: ArduPilot Ready
+drone2 autopilot: AHRS: DCM active
+drone2 autopilot: RC7: SaveWaypoint LOW
+drone2 autopilot: EKF3 IMU0 initialised
+drone2 autopilot: EKF3 IMU1 initialised
+drone2 autopilot: AHRS: EKF3 active
+drone2 autopilot: EKF3 IMU1 tilt alignment complete
+drone2 autopilot: EKF3 IMU0 tilt alignment complete
+drone2 autopilot: EKF3 IMU1 MAG0 initial yaw alignment complete
+drone2 autopilot: EKF3 IMU0 MAG0 initial yaw alignment complete
+drone2 autopilot: GPS 1: probing for u-blox at 230400 baud
+drone2 autopilot: GPS 1: detected u-blox
+drone2: autopilot OK | IDLE | hears nobody
+drone2 flight: SETUP_FOLLOW - following 'square' by radio
+drone2 flight: WAIT_GPS
+drone2 flight: ARMING
+drone2 autopilot: Arm: Gyros inconsistent
+drone2 autopilot: Arm: AHRS: waiting for home
+drone2 autopilot: Arm: Gyros inconsistent
+drone2 autopilot: Arm: AHRS: waiting for home
+drone2 autopilot: EKF3 IMU1 origin set
+drone2 autopilot: Field Elevation Set: 634m
+drone2: autopilot OK | ARMING | hears drone1, drone3
+drone2 autopilot: EKF3 IMU0 origin set
+drone2 autopilot: Arm: Gyros inconsistent
+drone2 autopilot: Arm: Need Position Estimate
+drone2 autopilot: Arm: Gyros inconsistent
+drone2 autopilot: Arm: Need Position Estimate
+drone2 autopilot: Arm: Need Position Estimate
+drone2 autopilot: Arm: Need Position Estimate
+drone2 autopilot: Arm: Need Position Estimate
+drone2: autopilot OK | ARMING | hears drone1, drone3
+drone2 autopilot: PreArm: Need Position Estimate
+drone2 autopilot: Arm: Need Position Estimate
+drone2 autopilot: Arm: Need Position Estimate
+drone2 autopilot: Arm: Need Position Estimate
+drone2 autopilot: Arm: Need Position Estimate
+drone2 autopilot: Arm: Need Position Estimate
+drone2: autopilot OK | ARMING | hears drone1, drone3
+drone2 autopilot: Arm: Need Position Estimate
+drone2 autopilot: EKF3 IMU0 is using GPS
+drone2 autopilot: EKF3 IMU1 is using GPS
+drone2 autopilot: Arming motors
+drone2 flight: TAKEOFF - climbing to 25 m
+drone2 autopilot: EKF3 IMU1 MAG0 in-flight yaw alignment complete
+drone2 autopilot: EKF3 IMU0 MAG0 in-flight yaw alignment complete
+drone2: autopilot OK | TAKEOFF | hears drone1, drone3
+drone2 flight: START_FOLLOW
+drone2 flight: FOLLOWING - spot 15 m back, 15 m right
+drone2: autopilot OK | FOLLOWING | hears drone1, drone3
+drone2: autopilot OK | FOLLOWING | hears drone1, drone3
+drone2: autopilot OK | FOLLOWING | hears drone1, drone3
+drone2: autopilot OK | FOLLOWING | hears drone1, drone3
+drone2: autopilot OK | FOLLOWING | hears drone1, drone3
+drone2: autopilot OK | FOLLOWING | hears drone1, drone3
+drone2: autopilot OK | FOLLOWING | hears drone1, drone3
+drone2: autopilot OK | FOLLOWING | hears drone1, drone3
+drone2 flight: RETURNING - land command
+drone2: autopilot OK | RETURNING | hears drone1, drone3
+drone2: autopilot OK | RETURNING | hears drone1, drone3
+drone2: autopilot OK | RETURNING | hears drone1, drone3
+drone2: autopilot OK | RETURNING | hears drone1, drone3
+drone2: autopilot OK | RETURNING | hears drone1, drone3
+drone2: autopilot OK | RETURNING | hears drone1, drone3
+drone2 autopilot: SIM Hit ground at 0.499996 m/s
+drone2 autopilot: Disarming motors
+drone2 flight: LANDED
+drone2: autopilot OK | LANDED | hears drone1, drone3

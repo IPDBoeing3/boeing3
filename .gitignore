@@ -2,3 +2,4 @@ swarm-test-results/
 .DS_Store
 check-*/
 network-evidence/
+__pycache__/

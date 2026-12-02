@@ -88,9 +88,12 @@ def flight_table():
     for doc in live_drones(now):
         alt = (doc.get("position") or {}).get("alt_m")
         err = doc.get("formation_error_m")
+        note = doc.get("flight_note", "")
+        if doc.get("compromised"):
+            note = "COMPROMISED - companion forwarding injected commands" + (f" | {note}" if note else "")
         lines.append(f"{doc['node']:7} {doc.get('flight', '-'):12} {str(doc.get('mode', '-')):9} "
                      f"{'yes' if doc.get('armed') else 'no':5} {('%.1f' % alt) if alt is not None else '-':>6} "
-                     f"{('%.1f' % err) if err is not None else '-':>15}  {doc.get('flight_note', '')}")
+                     f"{('%.1f' % err) if err is not None else '-':>15}  {note}")
     return "\n".join(lines)
 
 

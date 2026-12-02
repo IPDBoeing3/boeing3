@@ -33,6 +33,10 @@ AGENT_COMPONENT = 191  # MAV_COMP_ID_ONBOARD_COMPUTER, so our messages are not m
 GUIDED, RTL, FOLLOW = 4, 6, 23
 MODE_NAMES = {0: "STABILIZE", 3: "AUTO", 4: "GUIDED", 5: "LOITER", 6: "RTL", 9: "LAND", 17: "BRAKE", 23: "FOLLOW"}
 FLYING_STATES = ("TAKEOFF", "FORM_UP", "MISSION", "START_FOLLOW", "FOLLOWING")
+# Ground-station command frames. A compromised companion (and only a compromised one) forwards these from the
+# radio to its own autopilot; normally the mesh only ever carries positions and heartbeats, never commands.
+COMMAND_TYPES = ("COMMAND_LONG", "SET_MODE", "MISSION_ITEM")
+ATTACK_STATE = os.path.join(STATUS_DIR, "attack.json")
 
 
 def formation_spot(sysid):
@@ -186,6 +190,7 @@ class SwarmLink:
         self.gps_fix = 0
         self.armed = False
         self.mode = None
+        self.compromised = False  # off unless attack.json names THIS drone compromised (see check_compromise)
         self.sent = self.send_errors = 0
         self.next_interval_request = 0.0
 
@@ -288,6 +293,14 @@ class SwarmLink:
             for msg in self.parser.parse_buffer(data) or []:
                 if msg.get_type() == "BAD_DATA":
                     continue
+                # Compromised companion: a ground-station command that reached us over the radio is handed to our
+                # own autopilot (127.0.0.1:14560). The gate is off unless attack.json names this drone compromised,
+                # so an un-targeted drone never does this and behaves exactly as before. We act only on commands
+                # addressed to us (target_system 0 = broadcast), and swallow them so they don't pollute the peer list.
+                if (self.compromised and msg.get_type() in COMMAND_TYPES
+                        and getattr(msg, "target_system", SYSID) in (SYSID, 0)):
+                    self.sitl.write(msg.get_msgbuf())
+                    continue
                 src = msg.get_srcSystem()
                 if src == SYSID:
                     continue  # our own broadcast coming back
@@ -336,6 +349,12 @@ class SwarmLink:
             self.start_flight(state.get("name", "?"), state.get("params", {}), joining=just_started)
         elif not just_started:
             self.go_home(state.get("reason") or "mission stopped")
+
+    def check_compromise(self):
+        """The compromised-companion gate, read once a second from the same attack.json the attacks are driven by.
+        A drone can only be compromised itself: it reacts to its own sysid being named, never another drone's."""
+        attack = read_json(ATTACK_STATE)
+        self.compromised = bool(attack.get("active") and attack.get("compromised") == SYSID)
 
     def end_mission(self, reason):
         """The leader marks the mission as over, so drones added later stay on the ground."""
@@ -576,6 +595,7 @@ class SwarmLink:
             "flight_note": self.flight_note,
             "follow_by": self.follow_by,
             "radio": RADIO,
+            "compromised": self.compromised,  # true while this drone's companion is forwarding injected commands
             "formation_error_m": self.formation_error if self.flight == "FOLLOWING" else None,
             "sensor": {"range_m": self.sensor.range_m, "bearing_deg": self.sensor.bearing_deg,
                        "last_detection": self.sensor.last_detection},
@@ -618,6 +638,7 @@ class SwarmLink:
                 next_sense = now + 0.2
             if now >= next_check:
                 self.check_mission()
+                self.check_compromise()
                 next_check = now + 1
             self.step_flight(now)
             if now >= next_write:

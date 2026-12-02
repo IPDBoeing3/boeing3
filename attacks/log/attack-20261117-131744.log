@@ -1,0 +1,25 @@
+
+---- 2026-11-17 18:15:34 | attack start: link-jam target=3 ----
+2026-11-17 18:15:34 | swarm.sh | link-jam requested
+2026-11-17 18:15:37 | swarm-air | link-jam: dropped 46 frames from/to drone 3
+2026-11-17 18:15:40 | swarm-air | link-jam: dropped 90 frames from/to drone 3
+2026-11-17 18:15:42 | swarm-air | link-jam: dropped 136 frames from/to drone 3
+2026-11-17 18:15:45 | swarm-air | link-jam: dropped 179 frames from/to drone 3
+2026-11-17 18:15:47 | swarm-air | link-jam: dropped 215 frames from/to drone 3
+2026-11-17 18:15:50 | swarm-air | link-jam: dropped 229 frames from/to drone 3
+2026-11-17 18:15:52 | swarm-air | link-jam: dropped 245 frames from/to drone 3
+2026-11-17 18:15:55 | swarm-air | link-jam: dropped 259 frames from/to drone 3
+2026-11-17 18:15:57 | swarm-air | link-jam: dropped 274 frames from/to drone 3
+2026-11-17 18:16:00 | swarm-air | link-jam: dropped 289 frames from/to drone 3
+2026-11-17 18:16:02 | swarm-air | link-jam: dropped 304 frames from/to drone 3
+2026-11-17 18:16:05 | swarm-air | link-jam: dropped 319 frames from/to drone 3
+2026-11-17 18:16:05 | swarm.sh | attack off requested
+2026-11-17 18:16:06 | swarm-air | link-jam stopped: 325 frames total (drone 3)
+
+---- 2026-11-17 18:16:25 | attack start: ghost-flood ids=[51, 52, 53] hz=2 lat=37.2301 lon=-80.4132 ----
+2026-11-17 18:16:25 | swarm.sh | ghost-flood requested
+2026-11-17 18:16:27 | swarm-air | ghost-flood: injected 36 frames for sysids [51, 52, 53]
+2026-11-17 18:16:30 | swarm-air | ghost-flood: injected 96 frames for sysids [51, 52, 53]
+2026-11-17 18:16:32 | swarm-air | ghost-flood: injected 156 frames for sysids [51, 52, 53]
+2026-11-17 18:16:33 | swarm.sh | attack off requested
+2026-11-17 18:16:34 | swarm-air | ghost-flood stopped: 192 frames total for sysids [51, 52, 53]
