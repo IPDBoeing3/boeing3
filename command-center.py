@@ -37,10 +37,7 @@ mission:
     name:
         type: string
         required: true
-    file:
-        type: string
-        required: true
-
+   
 attack:
   type: dict
   schema:
@@ -65,9 +62,6 @@ attack:
         type: integer
         min: 0
         default: 0
-    file:
-        type: string
-        required: true
 
 runtime_limit:
   type: integer
