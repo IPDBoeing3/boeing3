@@ -1,6 +1,6 @@
 # boeing3: UAV swarm cyber testbed
 
-A software-only testbed for drone swarms, sponsored by Boeing. Simulated ArduPilot drones fly as a swarm inside Docker. They talk to each other over UAVLnQ's ns-3 Wi-Fi mesh, so the radio between them can be measured and, later, attacked. Everything runs the same way on Windows, Mac and Linux.
+A software-only testbed for drone swarms, in partnership with Boeing. Simulated ArduPilot drones fly as a swarm inside Docker. They talk to each other over UAVLnQ's ns-3 Wi-Fi mesh, so the radio between them can be measured and, later, attacked. Everything runs the same way on Windows, Mac and Linux.
 
 ```
                          boeing3_net  172.28.0.0/24
