@@ -116,18 +116,34 @@ buttons are safe.
 
 ## Running experiments
 
+### Python packages on the laptop (once)
+
+The command center and the unit tests run on the laptop and need four packages. macOS (Homebrew)
+and recent Linux refuse `pip install` outside a virtual environment, so create one in the repository
+(`.venv` is ignored by Git):
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install pyyaml==6.0.4 cerberus==1.3.8 click==8.5.0 pymavlink==2.4.42
+```
+
+In each new terminal, run `source .venv/bin/activate` before using the command center or the tests.
+
 ### Managed attack experiments
 
 A managed experiment starts fresh containers, waits until the followers are in formation, runs one
 attack, lands the drones and saves the evidence in `experiment-results/<run-id>/`. A packet reaches a
 drone only if the simulated radio delivered it, and the saved report audits every delivery.
 
+List the attacks, then fly a clean run, each attack, and the search mission:
+
 ```bash
-bash network/swarm.sh attacks                                    # list the attacks
-bash network/swarm.sh run square --drones 3 --attack none        # a clean run
+bash network/swarm.sh attacks
+bash network/swarm.sh run square --drones 3 --attack none
 bash network/swarm.sh run square --drones 3 --attack ForceRTL --targets 2,3 --at 50
 bash network/swarm.sh run square --drones 3 --attack HeartbeatFlood --at 50
-bash network/swarm.sh run search --drones 3 --point 24,75        # search mission
+bash network/swarm.sh run search --drones 3 --point 24,75
 ```
 
 `--at` is seconds **after** formation. ForceRTL needs `--targets`, the drones to send home. Details,
@@ -136,10 +152,9 @@ expected output and the search mission are in [experiment usage](docs/sprint3/ex
 ### Command center
 
 `command-center.py` runs one experiment from a YAML file, so an experiment can be saved, shared and
-repeated exactly. Install its three packages, then run a config:
+repeated exactly. With the `.venv` active:
 
 ```bash
-pip3 install pyyaml==6.0.4 cerberus==1.3.8 click==8.5.0
 python3 command-center.py configs/example_config.yaml
 ```
 
@@ -163,16 +178,21 @@ code is 1.
 These scripts turn saved runs into one summary per run, compare each run with the clean runs using fixed
 rules, and ask a small local model to explain the result. The rules decide; the model only explains.
 
+Convert the finished runs, build the clean baseline from the `--attack none` runs, and check every run:
+
 ```bash
-# Convert finished runs, build the clean baseline from the --attack none runs, check every run
 python3 network/experiment_metrics.py --all experiment-results --out attack-test-results
 python3 network/mission_test.py summary attack-test-results
 for d in attack-test-results/mission-test-*/; do
   python3 network/run_summary.py "$d"
   python3 network/check_baseline.py "$d"
 done
+```
 
-# Plain-English summary of one run (needs Ollama on localhost:11434 with qwen3.5:4b pulled)
+Then write a plain-English summary of one run. This needs Ollama running on `localhost:11434` with
+`qwen3.5:4b` pulled:
+
+```bash
 python3 network/ai_summary.py attack-test-results/mission-test-RUN
 ```
 
@@ -184,7 +204,7 @@ the run's facts with a fixed template.
 
 ## Running the tests
 
-Run these from the repository root after the images are built.
+Run these from the repository root after the images are built, with the `.venv` active.
 
 | Test | Command | Expected result |
 |---|---|---|
