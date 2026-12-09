@@ -55,8 +55,6 @@ git clone https://github.com/IPDBoeing3/boeing3.git
 cd boeing3
 ```
 
-The repo is private. If Git asks for a password, use a GitHub **personal access token** (GitHub → Settings → Developer settings → Personal access tokens), not your GitHub password.
-
 **4. Build the team base image** (6–30 minutes, only once)
 
 ```bash
@@ -72,6 +70,14 @@ docker compose -f docker-compose.yml -f docker-compose.uavlnq.yml build uavlnq
 ```
 
 It's done when you see `Image boeing3-uavlnq:local Built`. This adds ns-3 and UAVLnQ, including the swarm's radio.
+
+**6. Start the swarm**
+
+First verify the base image, including packet capture and an actual SITL heartbeat:
+
+```bash
+docker compose run --rm base boeing3-verify --all
+```
 
 Open QGroundControl first, then run:
 ```bash
@@ -145,20 +151,57 @@ python command-center.py ./configs/example_config.yaml
 | YAML path | Type | Required | Default | Constraints | Description |
 |---|---|---:|---|---|---|
 | `n_drones` | `integer` | Yes | — | Minimum `1`; maximum `20` | Number of drones in the experiment. |
-| `radio` | `string` | No | `ns3` | — | Radio/network implementation to use when the value is omitted. |
-| `mission.name` | `string` | Yes | — | — | Name or identifier of the mission. |
-| `mission.file` | `string` | Yes | — | — | Path or filename of the mission definition. |
-| `attack.name` | `string` | Yes within `attack` | `none` | — | Name or identifier of the attack. If `attack` is present and this field is omitted, Cerberus supplies `none`. |
+| `radio` | `string` | No | `ns3` | — | Reserved; experiments currently always use the ns-3 radio. |
+| `mission.name` | `string` | Yes | — | `square`, `triangle`, `uavlnq`, `sensor-follow` | Mission to fly (see `bash network/swarm.sh missions`). |
+| `attack.name` | `string` | Yes within `attack` | `none` | `none`, `ForceRTL`, `HeartbeatFlood` | Managed attack to run. If `attack` is present and this field is omitted, Cerberus supplies `none`. |
 | `attack.pos` | `dict` | No | — | May contain the nested position fields listed below. | Position of the attacker relative to the reference point. An empty dictionary allows nested defaults to be applied. |
 | `attack.pos.relative_x` | `integer` | No | `0` | — | Attacker position offset on the X axis relative to the leader drone. |
 | `attack.pos.relative_y` | `integer` | No | `0` | — | Attacker position offset on the Y axis relative to the leader drone. |
 | `attack.pos.relative_z` | `integer` | No | `0` | — | Attacker position offset on the Z axis relative to the leader drone. |
-| `attack.exec_at` | `integer` | No | `0` | Minimum `0` | Time or experiment step at which the attack is executed. |
-| `attack.file` | `string` | Yes within `attack` | — | — | Path or filename of the attack definition or script. |
+| `attack.exec_at` | `integer` | No | `0` | Minimum `0` | Seconds after the followers reach formation when the attack starts. |
+| `attack.targets` | `list` of `integer` | No | every follower | Each `1`–`20` | ForceRTL only: the drones the forged return-to-launch is sent to. |
 | `runtime_limit` | `integer` | Yes | — | Minimum `0` | Maximum allowed runtime for the experiment in seconds. |
 
-### TODO:
-- [ ] Integrate database to automatically log files
+An invalid config is rejected before anything starts: the command center prints what is wrong
+(for example `{'n_drones': ['min value is 1']}`) and exits with code 1.
+
+## After a run: metrics, baseline check and AI summary
+
+These scripts turn saved runs into one summary per run, compare each run with the clean runs using
+fixed rules, and ask a small local model to explain the result. The rules decide; the model only explains.
+
+```bash
+# 1. Fly some clean runs and some attack runs (each one is saved in experiment-results/)
+bash network/swarm.sh run square --drones 3 --attack none
+bash network/swarm.sh run square --drones 3 --attack ForceRTL --targets 2,3 --at 50
+
+# 2. Convert them, build the clean baseline from the --attack none runs, and check every run
+python3 network/experiment_metrics.py --all experiment-results --out attack-test-results
+python3 network/mission_test.py summary attack-test-results
+for d in attack-test-results/mission-test-*/; do
+  python3 network/run_summary.py "$d"
+  python3 network/check_baseline.py "$d"
+done
+
+# 3. Plain-English summary of one run (needs Ollama on localhost:11434 with qwen3.5:4b pulled)
+python3 network/ai_summary.py attack-test-results/mission-test-RUN
+```
+
+`check_baseline.py` writes `baseline-check.md` with a verdict and every reason, and exits 1 when a run
+looks anomalous. `ai_summary.py` replaces any summary that contains a number not found in the run's
+facts with a fixed template.
+
+## Attack suite (13 attacks, branch `sprint4/attacks`)
+
+Thirteen simulated attacks on three surfaces: the inter-drone radio (`link-jam`, `leader-spoof`,
+`ghost-flood`, `heartbeat-flood`), the operator's QGroundControl screen (`battery-spoof`,
+`location-spoof`, `ghost-drones`) and the autopilot's command port (`force-disarm`,
+`flight-terminate`, `force-rtl`, `set-home`, `speed-manip`, `mission-inject`). They were built and
+run on the Sprint 2 radio, before the receive-gated radio on this branch replaced it, so they live on
+[`sprint4/attacks`](https://github.com/IPDBoeing3/boeing3/tree/sprint4/attacks) with their saved logs
+in `attacks/log/`. To try them, check out that branch and run `bash network/swarm.sh attack NAME`
+during a mission (`attack off` stops it). Moving them onto the receive-gated radio is the first
+task of Semester 2.
 
 ## Demo commands
 
@@ -180,7 +223,7 @@ python command-center.py ./configs/example_config.yaml
 
 Tip: to have a 4th drone fly as a follower, run `add` and wait about 60 s **before** `start`.
 
-## Sprint 2 network commands
+## Network commands
 
 | Command | What it does |
 |---|---|
@@ -192,6 +235,31 @@ Tip: to have a 4th drone fly as a follower, run `add` and wait about 60 s **befo
 | `bash network/swarm.sh logs drone1` | Follows one container's log (`gcs`, `air`, `drone1`, `drone2`, …) |
 
 To use the plain Docker network instead of the ns-3 radio: `RADIO=direct bash network/swarm.sh up 3`.
+
+---
+
+## Running the tests
+
+Run these from the repository root after the images are built. Details and options are in
+[experiment usage](docs/sprint3/experiment-usage.md) and [mission test](docs/sprint3/mission-test.md).
+
+| Test | Command | Expected result |
+|---|---|---|
+| Base image | `docker compose run --rm base boeing3-verify --all` | Every check passes |
+| Network checks | `RADIO=ns3 bash network/swarm.sh check` | 8 checks PASS (hearing, messages, ping, capture, cutting a link, removing and adding a drone) |
+| Follow test | `RADIO=ns3 bash network/swarm_test.sh` | 10 radio and sensor flight checks PASS; reports in `swarm-test-results/` |
+| Full-mission test | `bash network/mission_test.sh` (`RUNS=3` for a baseline) | 10 checks PASS per run; report in `mission-test-results/` |
+| Radio transport tests | `docker run --rm -v "$PWD/network:/opt/network:ro" boeing3-uavlnq:local python3 -m unittest discover -s /opt/network -p test_radio.py -v` | 30 tests OK |
+| Search mission tests | `cd network && python3 -m unittest test_search -v` | 8 tests OK |
+| Attack-run acceptance | `python3 network/verify_attack_run.py experiment-results/RUN_ID --expect healthy-rtl` (or `blocked-rtl`, `flood`) | The checker confirms the expected case |
+| Baseline check | `python3 network/check_baseline.py RUN_DIR` | Clean runs: exit 0; attack runs: exit 1 with the reasons |
+| Command center | `python command-center.py configs/example_config.yaml` | Runs one ForceRTL experiment on drones 2 and 3 and prints the result summary; a bad config prints the problem and exits 1 |
+
+Known issues:
+- One earlier follow-test run failed formation accuracy and an unchanged repeat passed; the cause is
+  still open.
+- Outside Docker, `test_radio.py` skips its 13 simulator tests (they need the compiled ns-3 radio).
+- Stop the grounded swarm after the network checks with `bash network/swarm.sh down`.
 
 ---
 
@@ -209,6 +277,7 @@ To use the plain Docker network instead of the ns-3 radio: `RADIO=direct bash ne
 | `docker-compose.swarm-preview.yml` | An early preview of one container per drone. Kept for reference; the working swarm is in `network/`. |
 | `docker-compose.uavlnq.yml` | Builds the UAVLnQ image (the base image plus ns-3, UAVLnQ's Python 3.9 tools, and the swarm radio). It can also run UAVLnQ's original 3-drone mission by itself. |
 | `docker-compose.network.yml` | The ground control container for the swarm, plus a `capture` tool that records network traffic. The drone and air containers are started by `swarm.sh`. |
+| `command-center.py`, `configs/` | Runs one experiment from a YAML config file (see Command Center above). |
 
 ### `network/`: the swarm
 
@@ -221,6 +290,15 @@ To use the plain Docker network instead of the ns-3 radio: `RADIO=direct bash ne
 | `status.py` | Turns everyone's status files into the tables you see in `status` and `watch`, and checks the pass/fail rules used by `check` and `demo`. |
 | `capture.sh` | Records network traffic with tcpdump and lists which devices were heard. The saved `.pcap` opens in Wireshark. |
 | `missions.json` | The missions you can fly (`square`, `triangle`, `search`, `uavlnq`, `sensor-follow`). To add one, add an entry here. |
+| `radio_bridge.py` | The drone side of the receive-gated radio: wraps each message in a versioned envelope and accepts only deliveries the ns-3 radio actually received. |
+| `experiment.py` | The managed experiment runner behind `swarm.sh run`: fresh containers, one scheduled attack, saved evidence. |
+| `verify_attack_run.py` | Checks an attack run's saved evidence: delivery, timing and the expected effect. |
+| `search_mission.py` | The search mission's sweep and its scoring. |
+| `swarm_test.sh` / `swarm_test.py` | The automatic follow test (radio and sensor following, leader radio cut). |
+| `mission_test.sh` / `mission_test.py` | The full-mission test with a capture, and the clean baseline (`summary`). |
+| `radio_check.py` | Reads a capture or the radio's logs: who was heard, claimed IDs, signed or encrypted frames. |
+| `experiment_metrics.py`, `run_summary.py`, `check_baseline.py`, `ai_summary.py` | After a run: metrics, one summary file per run, the rule-based verdict, and the offline AI summary. |
+| `test_radio.py`, `test_search.py` | Unit tests for the radio transport and the search mission. |
 | `README.md` | Detailed notes: addresses and ports, how the ns-3 radio and the sensor work, formation spots, and what `check` tests. |
 
 ### `uavlnq/`: UAVLnQ, with our changes
@@ -253,17 +331,19 @@ To use the plain Docker network instead of the ns-3 radio: `RADIO=direct bash ne
 
 ## Where things stand
 
-- **Done.**
-  - Shared Docker image.
-  - UAVLnQ in Docker.
-  - A drone swarm (leader plus any number of followers, added and removed with one command) flying UAVLnQ's mission over UAVLnQ's ns-3 mesh.
+- **Done (Semester 1, Fall 2026).**
+  - Shared Docker image; UAVLnQ in Docker.
+  - A drone swarm of 1 to 20 drones (leader plus followers, added and removed with one command) over UAVLnQ's ns-3 mesh, with five missions.
   - Followers that find the leader by radio or by onboard sensor.
-  - Network tests.
-- **Next.**
-  - UAVLnQ's attacks inside the ns-3 mesh.
-  - Ground control in the mesh.
-  - Drones joining mid-mission.
-  - Saving each run to the database.
+  - A receive-gated radio: a message reaches a drone only if the simulated Wi-Fi delivered it.
+  - Managed experiments with UAVLnQ's ForceRTL and HeartbeatFlood attacks, saved evidence, and a command center that runs them from YAML.
+  - A 13-attack suite (branch `sprint4/attacks`).
+  - Network, flight and mission tests; a rule-based baseline check and an offline AI run summary.
+- **Next (Semester 2).**
+  - Move the 13 attacks onto the receive-gated radio.
+  - Attack detection and operator alerts; mission scoring.
+  - Save each run to the database (PostgreSQL schema and proof of concept on `sprint3/database`).
+  - AI that recommends the next scenario from an approved catalog.
 
 ## Credits
 

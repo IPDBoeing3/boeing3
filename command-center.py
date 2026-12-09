@@ -61,6 +61,12 @@ attack:
         type: integer
         min: 0
         default: 0
+    targets:
+        type: list
+        schema:
+            type: integer
+            min: 1
+            max: 20
 
 runtime_limit:
   type: integer
@@ -156,6 +162,10 @@ def run_config(config: dict) -> int:
         "--attacker-position", attacker_position,
         "--timeout", str(config["runtime_limit"]),
     ]
+    # ForceRTL needs the drones to send home; default to every follower (drones 2..n), as UAVLnQ's run did
+    if attack.get("name") == "ForceRTL":
+        targets = attack.get("targets") or list(range(2, config["n_drones"] + 1)) or [1]
+        command += ["--targets", ",".join(str(t) for t in targets)]
 
     # execute the experiment
     click.echo(f"Running: {' '.join(command)}")
