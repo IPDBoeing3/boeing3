@@ -1,0 +1,162 @@
+{
+  "stamp": "20261107_190243",
+  "mission": "square",
+  "label": "radio",
+  "radio": "ns3",
+  "passed": 10,
+  "checks": 10,
+  "results": {
+    "clean": true,
+    "ready": true,
+    "gcs:ground": true,
+    "follow": true,
+    "formation": true,
+    "gcs:tracked": true,
+    "capture:radio": true,
+    "capture:gcs": true,
+    "landed": true,
+    "gcs:landed": true
+  },
+  "follow_s": 50.708436489105225,
+  "flight_s": 205.1421251296997,
+  "formation": {
+    "2": {
+      "n": 79,
+      "median": 3.2,
+      "p95": 5.8,
+      "max": 6.5
+    },
+    "3": {
+      "n": 81,
+      "median": 2.4,
+      "p95": 4.8,
+      "max": 6.8
+    }
+  },
+  "gcs": {
+    "1": {
+      "samples": 196,
+      "max_gap_s": 0.39,
+      "max_alt_m": 20.03,
+      "battery_start": 100.0,
+      "battery_end": 59.0,
+      "armed": true,
+      "modes": [
+        "STABILIZE",
+        "GUIDED",
+        "RTL"
+      ]
+    },
+    "2": {
+      "samples": 196,
+      "max_gap_s": 1.0,
+      "max_alt_m": 25.16,
+      "battery_start": 100.0,
+      "battery_end": 58.0,
+      "armed": true,
+      "modes": [
+        "STABILIZE",
+        "GUIDED",
+        "FOLLOW",
+        "RTL"
+      ]
+    },
+    "3": {
+      "samples": 196,
+      "max_gap_s": 1.04,
+      "max_alt_m": 30.02,
+      "battery_start": 100.0,
+      "battery_end": 58.0,
+      "armed": true,
+      "modes": [
+        "STABILIZE",
+        "GUIDED",
+        "FOLLOW",
+        "RTL"
+      ]
+    }
+  },
+  "capture": {
+    "seconds": 60.0,
+    "udp_packets": 24392,
+    "readable": 24392,
+    "signed": 0,
+    "links": {
+      "telemetry: drone -> QGroundControl (laptop)": {
+        "packets": 19864,
+        "per_s": 331.1,
+        "types": {
+          "AHRS2": 1782,
+          "ATTITUDE": 1782,
+          "VFR_HUD": 1782,
+          "SIMSTATE": 1782,
+          "ESC_TELEMETRY_1_TO_4": 1782,
+          "HOME_POSITION": 178,
+          "EXTENDED_SYS_STATE": 178,
+          "AHRS": 536,
+          "GLOBAL_POSITION_INT": 1108,
+          "SYSTEM_TIME": 536,
+          "WIND": 536,
+          "TERRAIN_REPORT": 536,
+          "EKF_STATUS_REPORT": 536,
+          "LOCAL_POSITION_NED": 536,
+          "VIBRATION": 536,
+          "BATTERY_STATUS": 536,
+          "SYS_STATUS": 357,
+          "POWER_STATUS": 357,
+          "MEMINFO": 357,
+          "NAV_CONTROLLER_OUTPUT": 357,
+          "MISSION_CURRENT": 357,
+          "SERVO_OUTPUT_RAW": 357,
+          "RC_CHANNELS": 357,
+          "RAW_IMU": 357,
+          "SCALED_IMU2": 357,
+          "SCALED_IMU3": 357,
+          "SCALED_PRESSURE": 357,
+          "SCALED_PRESSURE2": 357,
+          "GPS_RAW_INT": 357,
+          "POSITION_TARGET_GLOBAL_INT": 357,
+          "HEARTBEAT": 177,
+          "TIMESYNC": 18,
+          "PARAM_VALUE": 9
+        }
+      },
+      "radio: drone -> air (into ns-3)": {
+        "packets": 1062,
+        "per_s": 17.7,
+        "types": {
+          "GLOBAL_POSITION_INT": 889,
+          "HEARTBEAT": 173
+        }
+      },
+      "radio: air -> drone (out of ns-3)": {
+        "packets": 1805,
+        "per_s": 30.1,
+        "types": {
+          "GLOBAL_POSITION_INT": 1494,
+          "HEARTBEAT": 311
+        }
+      },
+      "telemetry: drone -> ground control": {
+        "packets": 1484,
+        "per_s": 24.7,
+        "types": {
+          "GLOBAL_POSITION_INT": 749,
+          "VFR_HUD": 177,
+          "SYS_STATUS": 177,
+          "GPS_RAW_INT": 177,
+          "HEARTBEAT": 177,
+          "TIMESYNC": 18,
+          "PARAM_VALUE": 9
+        }
+      },
+      "telemetry: QGroundControl (laptop) -> drone": {
+        "packets": 177,
+        "per_s": 3.0,
+        "types": {
+          "HEARTBEAT": 177
+        }
+      }
+    }
+  }
+}

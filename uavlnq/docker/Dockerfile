@@ -52,6 +52,9 @@ COPY --chown=testbed:testbed scratch/3-Leader-Follower-Drone-Mesh-with-attacker 
 COPY --chown=testbed:testbed scratch/Multi-Leader-Follower-Drone-Mesh /opt/ns-3/scratch/Multi-Leader-Follower-Drone-Mesh
 # Team addition (swarm): UAVLnQ's Wi-Fi mesh rebuilt as the radio between the swarm's drone containers.
 COPY --chown=testbed:testbed scratch/swarm-air /opt/ns-3/scratch/swarm-air
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends nlohmann-json3-dev && rm -rf /var/lib/apt/lists/*
+USER testbed
 WORKDIR /opt/ns-3
 RUN ./ns3 configure --build-profile=optimized --disable-examples --disable-tests \
         --enable-modules="core;network;mobility;wifi;internet;applications;netanim" \

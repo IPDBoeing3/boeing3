@@ -83,7 +83,7 @@ def flight_table():
     if fresh(air, now):
         head += "\nradio: UAVLnQ's ns-3 Wi-Fi mesh (air container)"
     else:
-        head += "\nradio: direct over the Docker network"
+        head += "\nradio: unavailable or direct (check drone radio configuration)"
     lines = [head, f"{'':7} {'flight':12} {'mode':9} {'armed':5} {'alt m':>6} {'formation err m':>15}  note"]
     for doc in live_drones(now):
         alt = (doc.get("position") or {}).get("alt_m")

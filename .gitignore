@@ -2,3 +2,8 @@ swarm-test-results/
 .DS_Store
 check-*/
 network-evidence/
+
+.swarm-managed.lock
+experiment-results/
+__pycache__/
+mission-test-results/

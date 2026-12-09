@@ -7,6 +7,7 @@ import random
 import socket
 import time
 
+from radio_bridge import RadioBridge, MAX_DATAGRAM
 from pymavlink import mavutil
 from pymavlink.dialects.v20 import ardupilotmega as mavlink2
 
@@ -172,6 +173,8 @@ class SwarmLink:
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.sock.bind(("", PEER_PORT))
         self.sock.setblocking(False)
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20)
+        self.radio = RadioBridge(SYSID, AIR_IP, PEER_PORT, STATUS_DIR) if RADIO == "ns3" else None
         self.encoder = mavlink2.MAVLink(None, srcSystem=SYSID, srcComponent=AGENT_COMPONENT)
         self.parser = mavlink2.MAVLink(None)
         self.parser.robust_parsing = True
@@ -217,12 +220,17 @@ class SwarmLink:
                 self.autopilot_seen = now
                 self.armed = bool(msg.base_mode & mavutil.mavlink.MAV_MODE_FLAG_SAFETY_ARMED)
                 self.mode = msg.custom_mode
+                if self.radio:
+                    self.radio.record("autopilot_state", mode=self.mode, armed=self.armed)
             elif kind == "GLOBAL_POSITION_INT":
                 self.last_position_msg = msg
                 self.last_position_time = now
                 self.new_position = True
             elif kind == "GPS_RAW_INT":
                 self.gps_fix = msg.fix_type
+            elif kind == "COMMAND_ACK":
+                if self.radio:
+                    self.radio.record("command_ack", command=msg.command, result=msg.result)
             elif kind == "STATUSTEXT":
                 print(f"drone{SYSID} autopilot: {msg.text}", flush=True)
 
@@ -270,37 +278,63 @@ class SwarmLink:
     def send_to_peers(self, packets):
         target = (AIR_IP, PEER_PORT) if RADIO == "ns3" else (BROADCAST, PEER_PORT)
         for data in packets:
+            # Evidence/session failures must propagate, not be mistaken for a UDP loss.
+            encoded = self.radio.encode(data) if self.radio else data
+            if encoded is None:
+                self.send_errors += 1
+                continue
             try:
-                self.sock.sendto(data, target)
+                self.sock.sendto(encoded, target)
                 self.sent += 1
             except OSError:
                 # A cut-off radio (link-off) makes sends fail; that is expected, so just count it.
                 self.send_errors += 1
 
     def receive_from_peers(self, now):
-        while True:
+        for _ in range(128):
             try:
-                data, addr = self.sock.recvfrom(4096)
+                data, addr = self.sock.recvfrom(MAX_DATAGRAM + 1)
             except (BlockingIOError, OSError):
                 break
-            if RADIO == "ns3" and addr[0] != AIR_IP:
-                continue  # with the ns-3 radio, only what comes through the air counts
-            for msg in self.parser.parse_buffer(data) or []:
-                if msg.get_type() == "BAD_DATA":
+            meta = None
+            if self.radio:
+                decoded = self.radio.decode(data, addr)
+                if decoded is None:
                     continue
-                src = msg.get_srcSystem()
-                if src == SYSID:
-                    continue  # our own broadcast coming back
-                peer = self.peers.setdefault(str(src), {"ip": f"{SUBNET_PREFIX}{10 + src}", "messages": 0, "last_seen": None,
-                                                        "position": None, "heading": None})
-                peer["messages"] += 1
-                peer["last_seen"] = now
-                if msg.get_type() == "GLOBAL_POSITION_INT":
-                    peer["position"] = position_of(msg)
-                    peer["heading"] = None if msg.hdg == 65535 else msg.hdg / 100.0
-                    # Radio following: pass the leader's position on to our autopilot, which Follow mode steers by.
-                    if src == LEADER_ID and SYSID != LEADER_ID and self.follow_by == "radio":
-                        self.sitl.write(msg.get_msgbuf())
+                data, meta = decoded
+                if meta["sender"] == SYSID:
+                    continue  # physical echo, not a claimed MAVLink identity
+            # One complete frame per datagram; never combine bytes from two deliveries.
+            try:
+                msgs = mavlink2.MAVLink(None).parse_buffer(data) or []
+            except Exception:
+                msgs = []
+            if len(msgs) != 1 or msgs[0].get_type() == "BAD_DATA" or bytes(msgs[0].get_msgbuf()) != data:
+                if self.radio:
+                    self.radio.record("malformed_frame", meta)
+                continue
+            msg = msgs[0]
+            src = msg.get_srcSystem()
+            if not self.radio and src == SYSID:
+                continue
+            kind = msg.get_type()
+            if kind in ("SET_MODE", "COMMAND_LONG") and self.radio:
+                self.sitl.write(data)  # bytes and autopilot target checks remain unchanged
+                self.radio.record("sitl_forward", meta, message_type=kind)
+                continue
+            peer = self.peers.setdefault(str(src), {"ip": addr[0], "messages": 0, "last_seen": None,
+                                                    "position": None, "heading": None})
+            peer["messages"] += 1
+            peer["last_seen"] = now
+            if kind == "GLOBAL_POSITION_INT":
+                peer["position"] = position_of(msg)
+                peer["heading"] = None if msg.hdg == 65535 else msg.hdg / 100.0
+                if src == LEADER_ID and SYSID != LEADER_ID and self.follow_by == "radio":
+                    self.sitl.write(data)
+                    if self.radio:
+                        self.radio.record("sitl_forward", meta, message_type=kind)
+            elif kind != "HEARTBEAT" and self.radio:
+                self.radio.record("unhandled", meta, message_type=kind)
 
     def sense_leader(self, now):
         """Sensor following: measure the leader and hand the measurement to our autopilot."""
@@ -576,6 +610,9 @@ class SwarmLink:
             "flight_note": self.flight_note,
             "follow_by": self.follow_by,
             "radio": RADIO,
+            "radio_session": list(self.radio.session) if self.radio and self.radio.active() else None,
+            "radio_rejected": self.radio.rejected if self.radio else 0,
+            "radio_received": self.radio.received if self.radio else 0,
             "formation_error_m": self.formation_error if self.flight == "FOLLOWING" else None,
             "sensor": {"range_m": self.sensor.range_m, "bearing_deg": self.sensor.bearing_deg,
                        "last_detection": self.sensor.last_detection},
