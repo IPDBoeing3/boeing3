@@ -7,3 +7,6 @@ network-evidence/
 experiment-results/
 __pycache__/
 mission-test-results/
+.venv
+.devcontainer*
+.python-version
