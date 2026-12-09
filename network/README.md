@@ -71,6 +71,7 @@ support, timing, provenance checks, and the separate QGC observation channel.
 | `swarm.sh` | One command for everything below. |
 
 Every program writes its view to `/data/network/<name>.json` in the shared `boeing3_runs` volume.
+The experiment, test and analysis scripts are listed in the main [README](../README.md#what-each-file-does).
 
 ## How to use it
 
@@ -197,7 +198,7 @@ docker compose -f docker-compose.yml -f docker-compose.network.yml cp gcs:/data/
 
 ## Still to do
 
-- **Attacks on the ns-3 mesh.** UAVLnQ's attacker (`scratch/3-Leader-Follower-Drone-Mesh-with-attacker`) becomes a node in the air: jamming, flooding and spoofing.
+- **The 13-attack suite on this radio.** UAVLnQ's ForceRTL and HeartbeatFlood already run as managed experiments here; the 13-attack suite on `sprint4/attacks` was built on the earlier radio and moves over next.
 - **Ground control in the mesh** (UAVLnQ finding F5).
 - **Drones joining or leaving mid-mission.** The code is in place, but it's not part of the baseline.
 - **Saving runs to the database** (backlog 2.5).

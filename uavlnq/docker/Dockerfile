@@ -46,7 +46,7 @@ RUN git clone --depth 1 --branch "${NS3_TAG}" https://gitlab.com/nsnam/ns-3-dev.
  && git clone https://github.com/mavlink/c_library_v2 /opt/ns-3/c_library_v2 \
  && git -C /opt/ns-3/c_library_v2 checkout --quiet "${MAVLINK_C_COMMIT}"
 
-# Team addition (task 1.4.2): build UAVLnQ's three mesh programs into ns-3 with the same options as tools/setup_uavlnq.sh.
+# Team addition (task 1.4.2): build UAVLnQ's three mesh programs into ns-3.
 COPY --chown=testbed:testbed scratch/3-Leader-Follower-Drone-Mesh /opt/ns-3/scratch/3-Leader-Follower-Drone-Mesh
 COPY --chown=testbed:testbed scratch/3-Leader-Follower-Drone-Mesh-with-attacker /opt/ns-3/scratch/3-Leader-Follower-Drone-Mesh-with-attacker
 COPY --chown=testbed:testbed scratch/Multi-Leader-Follower-Drone-Mesh /opt/ns-3/scratch/Multi-Leader-Follower-Drone-Mesh

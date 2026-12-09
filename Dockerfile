@@ -25,7 +25,7 @@ ARG BASE_IMAGE=ubuntu:22.04
 # DL3008 (pin apt versions): deliberately not done. Ubuntu deletes superseded
 # package versions from its archive, so `pkg=1.2-3` pins make old Dockerfiles
 # unbuildable. Reproducibility comes from publishing the built image and
-# pulling it by tag/digest instead (see README.docker.md).
+# pulling it by tag/digest instead.
 
 ###############################################################################
 # hadolint ignore=DL3006

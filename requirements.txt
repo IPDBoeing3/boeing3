@@ -4,8 +4,8 @@
 # line is unpinned, if an installed version differs, or if a package the team
 # relies on is missing.
 #
-# After changing this file, rebuild and regenerate the lock (see
-# README.docker.md, "Adding or upgrading a Python package").
+# After changing this file, rebuild the base image (docker compose build base)
+# and regenerate constraints.txt, the lock, with `pip freeze` in the pydeps stage.
 
 # --- MAVLink / ground control ------------------------------------------------
 pymavlink==2.4.42
