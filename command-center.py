@@ -1,8 +1,7 @@
 #!/usr/bin/env python
 
 # system libs
-import os, sys
-import glob
+import sys
 import subprocess
 import time
 from pathlib import Path
@@ -91,11 +90,14 @@ def load_config(config_file: Path) -> dict:
     try:
         with open(config_file, 'r') as cf:
             config = yaml.safe_load(cf)
-    except yaml.YAMLError:
+    except yaml.YAMLError as exc:
         raise click.ClickException(f"Invalid YAML: {exc}") from exc
     except OSError as exc:
         raise click.ClickException(f"Cannot read config: {exc}") from exc
     
+    if not isinstance(config, dict):
+        raise click.ClickException("Config file is empty or is not a YAML mapping (key: value pairs)")
+
     # validate YAML config file against schema
     schema = yaml.safe_load(schema_text)
     validator = Validator(schema)
@@ -134,7 +136,7 @@ def run_config(config: dict) -> int:
     Returns:
         int: UUID of experiment
     """
-    if not RUN_FILE.is_file():
+    if not (PROJECT_ROOT / RUN_FILE).is_file():
         raise click.ClickException(f"swarm.sh not found: {RUN_FILE}")
 
     attack = config.get("attack", {})
@@ -172,14 +174,13 @@ def run_config(config: dict) -> int:
     output_lines = stream_process_output(process, start_time)
     returncode = process.wait()
     
-    # get the UUID folder
-    match = re.search(r"experiment-results/([^/]+)/report\.md", output_lines[-1])
-    if match:
-        result_uuid = match.group(1)
-    else:
-        print("UUID not found in stdout")
+    # get the UUID folder (swarm.sh prints the report path when a run finishes)
+    match = re.search(r"experiment-results/([^/]+)/report\.md", output_lines[-1] if output_lines else "")
+    if not match:
+        raise click.ClickException(
+            f"The experiment did not produce a result (swarm.sh exit code {returncode}); see the output above")
 
-    return result_uuid
+    return match.group(1)
 
 def read_json(path: Path) -> dict:
     with path.open(encoding="utf-8") as stream:
@@ -300,6 +301,7 @@ def app_main(config_file: Path):
         UUID = run_config(config)
     except ValueError as e:
         print(f"app_main(): YAML file incorrectly configured!\n{e}")
+        sys.exit(1)  # stop here: no run was started, so there is no result to print
 
     experiment_result_folder = EXPERIMENT_RESULTS / UUID 
     print_experiment_result(UUID,
