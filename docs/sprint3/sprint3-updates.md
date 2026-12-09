@@ -168,11 +168,15 @@ The legacy runner retains its original transport behavior.
 
 | Attack | Preserved recipe | Receiver behavior |
 |---|---|---|
-| ForceRTL | Targets 2 and 3; one burst per second; cutoff at 100 seconds | Forward mode commands to local SITL |
+| ForceRTL | Runtime `--targets` list; one burst per second; cutoff at 100 seconds | Forward mode commands to local SITL |
 | HeartbeatFlood | Spoofs IDs 4–20; sends to each drone every 0.05 seconds; cutoff at 180 seconds | Update companion peer records |
 
 Managed runs measure these cutoffs from formation readiness. The original
 scheduling boundary can produce a final emission on or just after the cutoff.
+ForceRTL requires an explicit target list. It supports any subset of participating
+drones, including the leader. The manifest and report record the selection.
+Each target receives a packet addressed to its own system ID and UDP port
+`5549 + ID`. The legacy wrapper continues to select drones 2 and 3.
 One attack runs per experiment. Future command attacks can reuse the transport
 and command receiver; mission injection and QGC attacks need further integration.
 

@@ -16,7 +16,8 @@ os.environ.setdefault("SYSID", "2")
 from pymavlink.dialects.v20 import ardupilotmega as mav
 import swarm_link
 from radio_bridge import RadioBridge, check_evidence
-from experiment import parse_args
+from experiment import RADIO_CAPABILITIES, parse_args, require_radio_capabilities
+from verify_attack_run import verify
 
 
 def atomic(path, value):
@@ -164,10 +165,80 @@ class EnvelopeTests(unittest.TestCase):
 
     def test_cli_validation(self):
         for args in (["run","square","--attack","ForceRTL","--drones","2"],
-                     ["run","square","--attack","ForceRTL","--at","100"],
+                     ["run","square","--attack","ForceRTL","--targets","1","--at","100"],
                      ["run","square","--attack","ForceDisarm"],
                      ["run","square","--at","nan"]):
             with self.subTest(args=args), patch("sys.stderr"), self.assertRaises(SystemExit): parse_args(args)
+
+    def test_cli_runtime_targets(self):
+        for count, selection, expected in ((3,"3,1",[1,3]), (1,"1",[1]), (2,"1,2",[1,2]),
+                                           (20,"1,20",[1,20])):
+            args = parse_args(["run", "square", "--drones", str(count), "--attack", "ForceRTL", "--targets", selection])
+            self.assertEqual(args.targets, expected)
+
+    def test_cli_rejects_invalid_targets(self):
+        base = ["run", "square", "--attack", "ForceRTL"]
+        for selection in (None, "", " ", "1,", ",1", "1,,3", "1,1", "1,01", "0", "-1", "4", "1.0", "a", "+1"):
+            args = base + ([] if selection is None else ["--targets", selection])
+            with self.subTest(selection=selection), patch("sys.stderr"), self.assertRaises(SystemExit): parse_args(args)
+        for attack in ("none", "HeartbeatFlood"):
+            with self.subTest(attack=attack), patch("sys.stderr"), self.assertRaises(SystemExit):
+                parse_args(["run", "--attack", attack, "--targets", "1"])
+
+    def test_old_radio_images_are_rejected(self):
+        require_radio_capabilities(RADIO_CAPABILITIES)
+        for version in ("swarm-air protocol 2 quiesce 1", "swarm-air protocol 1"):
+            with self.subTest(version=version), self.assertRaisesRegex(RuntimeError, "Rebuild"):
+                require_radio_capabilities(version)
+
+
+class AcceptanceTargetTests(unittest.TestCase):
+    def fixture(self, folder, targets, *, historical=False, blocked=False):
+        manifest = dict(run="test", drones=3, test_drop=",".join(map(str, targets)) if blocked else "",
+                        config=dict(attack="ForceRTL", at=1))
+        if not historical: manifest["config"]["targets"] = targets
+        final = dict(air=dict(closed=True, invalid=False, epoch="epoch", formation_sim_time=0))
+        if not historical: final["air"]["attack_targets"] = targets
+        final.update({f"drone{i}":dict(armed=False) for i in range(1,4)})
+        for name, doc in (("manifest",manifest), ("final-state",final), ("report",dict(valid=True))):
+            atomic(folder / f"{name}.json", doc)
+        rows = [dict(event="transmitted", sender=1, run="test", epoch="epoch", sim_time=1)]
+        for target in targets:
+            rows.append(dict(event="submitted",sender=0,receiver=target,run="test",epoch="epoch",sim_time=1))
+            if not blocked:
+                rows.append(dict(event="sitl_forward",sender=0,receiver=target,run="test",epoch="epoch",
+                                 sim_time=1,observed_monotonic=10))
+        (folder / "air-test.jsonl").write_text("".join(json.dumps(row)+"\n" for row in rows))
+        counts = {str(t):dict(transmitted=1, **(dict(simulated_drop=1) if blocked else dict(container_receive=1))) for t in targets}
+        return dict(errors=[],counts=dict(unconfirmed_bridge_deliveries=0),attack_counts_by_receiver=counts,
+                    autopilot_observations={str(t):[dict(mode=6,armed=True,observed_monotonic=11)] for t in targets})
+
+    def test_selected_and_historical_targets(self):
+        for targets, historical, blocked in (([1,3],False,False), ([1],False,False),
+                                              ([1,3],False,True), ([2,3],True,False), ([2,3],True,True)):
+            with self.subTest(targets=targets,historical=historical,blocked=blocked), tempfile.TemporaryDirectory() as temp:
+                folder = Path(temp)
+                audit = self.fixture(folder, targets, historical=historical, blocked=blocked)
+                with patch("verify_attack_run.check_evidence", return_value=audit):
+                    result = verify(folder, "blocked-rtl" if blocked else "healthy-rtl")
+                self.assertTrue(result["valid"], result)
+                self.assertEqual(result["attack_targets"], targets)
+
+    def test_unselected_or_incomplete_burst_fails(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            audit = self.fixture(folder, [1,3])
+            path = folder / "air-test.jsonl"
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            # Keep the correct burst size but duplicate target 1 instead of targeting 3.
+            for row in rows:
+                if row["event"] == "submitted" and row["receiver"] == 3: row["receiver"] = 1
+            path.write_text("".join(json.dumps(row)+"\n" for row in rows))
+            with patch("verify_attack_run.check_evidence", return_value=audit):
+                self.assertIn("Attack burst recipients do not match selected targets", verify(folder,"healthy-rtl")["errors"])
+            audit["attack_counts_by_receiver"]["2"] = dict(container_receive=1)
+            with patch("verify_attack_run.check_evidence", return_value=audit):
+                self.assertIn("Attack traffic recorded for an unselected receiver", verify(folder,"healthy-rtl")["errors"])
 
 
 class Capture:
@@ -178,29 +249,72 @@ class Capture:
 @unittest.skipUnless(os.environ.get("UAVLNQ_SWARM_AIR_BIN"), "requires compiled ns-3 image")
 class SimulatorTests(unittest.TestCase):
     def test_new_binary_has_no_legacy_command_dependency(self):
+        version = subprocess.check_output([os.environ["UAVLNQ_SWARM_AIR_BIN"], "--protocolVersion=1"], text=True).strip()
+        require_radio_capabilities(version)
         linked = subprocess.check_output(["ldd", os.environ["UAVLNQ_SWARM_AIR_BIN"]], text=True)
         self.assertNotIn("libzmq", linked)
         legacy = Path("/opt/ns-3/build/scratch/3-Leader-Follower-Drone-Mesh-with-attacker/ns3.44-three_drone_mesh_normal_with_attacker-optimized")
         self.assertTrue(legacy.is_file(), "Legacy attack executable must also build")
 
+    def test_legacy_wrapper_keeps_original_targets(self):
+        # Observe the actual legacy publisher after extraction, using its own Python environment.
+        script = """
+import json, subprocess, tempfile, time
+from pathlib import Path
+import zmq
+from pymavlink.dialects.v20 import ardupilotmega as mav
+binary = '/opt/ns-3/build/scratch/3-Leader-Follower-Drone-Mesh-with-attacker/ns3.44-three_drone_mesh_normal_with_attacker-optimized'
+context = zmq.Context()
+subscriber = context.socket(zmq.SUB)
+subscriber.setsockopt(zmq.SUBSCRIBE, b'')
+subscriber.connect('tcp://127.0.0.1:5555')
+packets = []
+try:
+    with tempfile.TemporaryDirectory() as temp:
+        with (Path(temp)/'legacy.log').open('w') as log:
+            process = subprocess.Popen([binary, '--simTime=2.2', '--attack=ForceRTL', '--attackTime=0.5', '--o='+temp],
+                                       cwd=temp, stdout=log, stderr=log)
+            try:
+                deadline = time.monotonic()+4
+                while time.monotonic()<deadline and process.poll() is None:
+                    if subscriber.poll(50): packets.extend(subscriber.recv_multipart())
+                process.wait(timeout=3)
+                while subscriber.poll(0): packets.extend(subscriber.recv_multipart())
+                assert process.returncode == 0, (Path(temp)/'legacy.log').read_text()
+            finally:
+                if process.poll() is None: process.kill(); process.wait()
+    decoded = [mav.MAVLink(None).parse_buffer(packet)[0] for packet in packets]
+    assert [msg.target_system for msg in decoded] == [2,3,2,3], [msg.to_dict() for msg in decoded]
+    assert all((msg.get_type(),msg.custom_mode,msg.base_mode,msg.get_srcSystem(),msg.get_srcComponent()) ==
+               ('SET_MODE',6,1,255,0) for msg in decoded)
+    print(json.dumps({'legacy_targets':[msg.target_system for msg in decoded]}))
+finally:
+    subscriber.close(0)
+    context.term()
+"""
+        result = subprocess.run(["/opt/uavlnq-venv/bin/python", "-c", script], capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def scenario(self, attack="ForceRTL", blocked="", position=(0,0,0), spoof=False, at=0.1,
-                 cancel_after=None, cancel_phase="cancel"):
+                 cancel_after=None, cancel_phase="cancel", targets=(2,3), drones=3):
         # Real simulator process and real loopback UDP, using actual drone receiver code.
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp); world=root/"world"; world.mkdir()
             run=uuid.uuid4().hex
             config=dict(run=run,attack=attack,at=at,position=position,phase="waiting")
+            if attack == "ForceRTL": config["targets"] = list(targets)
             atomic(root/"experiment.json",config);atomic(root/"mission.json",dict(active=True))
             sockets=[];receivers=[]
-            for i in range(1,4):
-                atomic(world/f"drone{i}.json",dict(t=time.time(),lat=37.,lon=-80.+(i-1)*.00005,rel_alt=0.))
+            for i in range(1,drones+1):
+                spacing = .00005 if drones <= 3 else .000005
+                atomic(world/f"drone{i}.json",dict(t=time.time(),lat=37.,lon=-80.+(i-1)*spacing,rel_alt=0.))
                 s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
                 s.bind((f"127.0.0.{10+i}",15000));s.setblocking(False);sockets.append(s)
                 receiver=swarm_link.SwarmLink.__new__(swarm_link.SwarmLink)
                 receiver.sock=s;receiver.radio=RadioBridge(i,"127.0.0.100",status_dir=str(root))
                 receiver.peers={};receiver.follow_by="radio";receiver.sitl=Capture();receivers.append(receiver)
             binary=os.environ["UAVLNQ_SWARM_AIR_BIN"]
-            args=[binary,"--maxDrones=3","--prefix=127.0.0.","--bindAddress=127.0.0.100",f"--runId={run}",
+            args=[binary,f"--maxDrones={drones}","--prefix=127.0.0.","--bindAddress=127.0.0.100",f"--runId={run}",
                   f"--world={world}",f"--status={root/'air.json'}",f"--experiment={root/'experiment.json'}",
                   f"--mission={root/'mission.json'}",f"--evidence={root/'radio'}","--simTime=2.8"]
             if blocked: args.append(f"--testDropAttackReceivers={blocked}")
@@ -266,6 +380,46 @@ class SimulatorTests(unittest.TestCase):
         frames,rows,_=self.scenario(blocked="1,2,3")
         self.assertFalse(any(frames));self.assertTrue(any(r["event"]=="simulated_drop" for r in rows))
         self.assertFalse(any(r["event"]=="ns3_receive" for r in rows))
+
+    def test_runtime_target_combinations(self):
+        for drones, targets in ((1,(1,)), (3,(1,3)), (3,(1,2,3)), (20,(1,20))):
+            with self.subTest(drones=drones,targets=targets):
+                frames, rows, _ = self.scenario(drones=drones, targets=targets)
+                for receiver, packets in enumerate(frames,1):
+                    self.assertEqual(bool(packets), receiver in targets)
+                    for packet in packets:
+                        msg = mav.MAVLink(None).parse_buffer(packet)[0]
+                        self.assertEqual((msg.get_type(),msg.target_system,msg.custom_mode,msg.get_srcSystem(),msg.base_mode,msg.get_srcComponent()),
+                                         ("SET_MODE",receiver,6,255,1,0))
+                submitted = [r for r in rows if r["event"] == "submitted" and r["sender"] == 0]
+                self.assertEqual({r["receiver"] for r in submitted},set(targets))
+                self.assertTrue(all(r["port"] == 5549+r["receiver"] for r in submitted))
+                for instant in {r["sim_time"] for r in submitted}:
+                    self.assertEqual(sorted(r["receiver"] for r in submitted if r["sim_time"] == instant), sorted(targets))
+
+    def test_runtime_targets_selective_and_complete_loss(self):
+        frames,_,_ = self.scenario(targets=(1,3), blocked="1")
+        self.assertFalse(frames[0]); self.assertFalse(frames[1]); self.assertTrue(frames[2])
+        frames,rows,_ = self.scenario(targets=(1,3), blocked="1,3")
+        self.assertFalse(any(frames))
+        self.assertEqual({r["receiver"] for r in rows if r["event"] == "simulated_drop"}, {1,3})
+        self.assertFalse(any(r["event"] == "ns3_receive" for r in rows))
+
+    def test_radio_rejects_invalid_target_configuration(self):
+        with tempfile.TemporaryDirectory() as temp:
+            config = dict(run="invalid-targets",attack="ForceRTL",at=.1,position=[0,0,0],phase="waiting")
+            path = Path(temp)/"experiment.json"
+            cases = [("ForceRTL",value) for value in (None,[],[0],[4],[1,1],[True],[1.0],["1"],"1,3")]
+            cases += [("HeartbeatFlood",[1]),("none",[1])]
+            for attack, targets in cases:
+                doc = dict(config,attack=attack)
+                if targets is not None: doc["targets"] = targets
+                atomic(path,doc)
+                with self.subTest(attack=attack,targets=targets):
+                    result = subprocess.run([os.environ["UAVLNQ_SWARM_AIR_BIN"],"--maxDrones=3",
+                                             "--runId=invalid-targets",f"--experiment={path}"],capture_output=True,text=True,timeout=5)
+                    self.assertNotEqual(result.returncode,0)
+                    self.assertIn("target",result.stderr.lower())
 
     def test_selective_loss(self):
         frames,_,_=self.scenario(blocked="2")

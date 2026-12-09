@@ -51,7 +51,7 @@ drone1 ──UDP 15000──►  air (172.28.0.100)                         ─�
 - **The air writes its counts to `/data/network/air.json`:** messages each drone sent into the air and received from it.
 - **Telemetry to ground control** still goes straight over the Docker network. Putting ground control in the mesh is UAVLnQ finding F5, which is still to do.
 
-For managed attacks, use `bash network/swarm.sh run square --attack ForceRTL --at 50`.
+For managed attacks, use `bash network/swarm.sh run square --attack ForceRTL --targets 1,3 --at 50`.
 This workflow requires the rebuilt protocol-2 radio image, starts a fresh experiment,
 waits for formation, and saves delivery evidence. It never falls back to direct
 networking. See [experiment usage](../docs/sprint3/experiment-usage.md) for attack
@@ -128,11 +128,12 @@ bash network/swarm.sh remove      # remove the highest-numbered drone
 | Mission | Leader flies | Followers find the leader by |
 |---|---|---|
 | `square` | 2 laps of a 100 m square at 20 m | radio: the leader broadcasts its GPS position 5 times a second |
+| `triangle` | 2 laps of an equilateral triangle with 100 m sides at 20 m | radio |
 | `uavlnq` | UAVLnQ's leader route, read from `uavlnq/mission/mission-drone-1.pln` (`drone,east,north,up` in metres), twice, at 10 m | radio |
 | `sensor-follow` | 1 lap of an 80 m square at 20 m | an onboard sensor; the leader sends nothing |
 
 To add a mission, add an entry to `missions.json`. Patterns:
-- **`square`**, with a size.
+- **`square`** and **`triangle`**, with `size_m` as the side length in metres.
 - **`route`**, with a `route_file` in UAVLnQ's format.
 
 ### How following works

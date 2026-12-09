@@ -121,11 +121,13 @@ schedules the attack, audits packet delivery, saves evidence, and cleans up:
 
 ```bash
 bash network/swarm.sh attacks
-bash network/swarm.sh run square --drones 3 --attack ForceRTL --at 50
+bash network/swarm.sh run square --drones 3 --attack ForceRTL --targets 1,3 --at 50
 ```
 
 Rebuild the UAVLnQ image first; managed experiments require protocol 2 and host
-Python 3.9 or newer. `--at` is measured **after formation readiness**.
+Python 3.9 or newer. ForceRTL requires `--targets` with participating drone IDs.
+Rebuild older images to add target-selection support.
+`--at` is measured **after formation readiness**.
 See [experiment usage](docs/sprint3/experiment-usage.md) for options, test commands, and
 the distinction between simulated radio delivery and direct QGC observation.
 The original standalone UAVLnQ runner remains legacy and retains its ZeroMQ bypass.
@@ -141,6 +143,8 @@ The original standalone UAVLnQ runner remains legacy and retains its ZeroMQ bypa
 | `bash network/swarm.sh size 6` | Grows or shrinks the swarm to exactly 6 drones |
 | `bash network/swarm.sh missions` | Lists the missions you can fly |
 | `bash network/swarm.sh start` | Flies the default mission, `square`: the leader flies a 100 m square and the followers hold a V by radio |
+| `bash network/swarm.sh start triangle` | The leader flies two laps of an equilateral triangle with 100 m sides while the followers hold a V by radio |
+| `bash network/swarm.sh run search --drones 3 --point 24,75` | The leader sweeps a 100 m square on north-south passes 12 m apart while the other drones follow. [Search mission](docs/sprint3/experiment-usage.md#search-mission) |
 | `bash network/swarm.sh start uavlnq` | The leader flies UAVLnQ's own route (`uavlnq/mission/mission-drone-1.pln`) |
 | `bash network/swarm.sh start sensor-follow` | The leader sends nothing; the followers find it with a simulated onboard sensor |
 | `bash network/swarm.sh watch` | Live table: each drone's flight state, mode, height and formation error |
@@ -188,7 +192,7 @@ To use the plain Docker network instead of the ns-3 radio: `RADIO=direct bash ne
 | `gcs_monitor.py` | Ground control. It listens for every drone's heartbeat and records which ones it can hear and from which address. |
 | `status.py` | Turns everyone's status files into the tables you see in `status` and `watch`, and checks the pass/fail rules used by `check` and `demo`. |
 | `capture.sh` | Records network traffic with tcpdump and lists which devices were heard. The saved `.pcap` opens in Wireshark. |
-| `missions.json` | The missions you can fly (`square`, `uavlnq`, `sensor-follow`). To add one, add an entry here. |
+| `missions.json` | The missions you can fly (`square`, `triangle`, `search`, `uavlnq`, `sensor-follow`). To add one, add an entry here. |
 | `README.md` | Detailed notes: addresses and ports, how the ns-3 radio and the sensor work, formation spots, and what `check` tests. |
 
 ### `uavlnq/`: UAVLnQ, with our changes

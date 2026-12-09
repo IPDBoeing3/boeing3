@@ -23,13 +23,23 @@ def verify(folder, expected):
         if final[f"drone{i}"]["armed"]: errors.append(f"Drone {i} did not disarm")
     attack = "HeartbeatFlood" if expected == "flood" else "ForceRTL"
     if manifest["config"]["attack"] != attack: errors.append("Wrong attack recipe")
+    targets = list(range(1, manifest["drones"] + 1)) if expected == "flood" else manifest["config"].get("targets", [2, 3])
+    if (not isinstance(targets, list) or not targets
+            or any(type(t) is not int or not 1 <= t <= manifest["drones"] for t in targets)
+            or len(set(targets)) != len(targets)):
+        return dict(valid=False, errors=errors + ["Invalid target list in manifest"], run=manifest["run"], expected=expected)
+    if expected != "flood" and "targets" in manifest["config"] and final["air"].get("attack_targets") != targets:
+        errors.append("Radio target list does not match manifest")
     if bool(manifest["test_drop"]) != (expected == "blocked-rtl"):
         errors.append("Unexpected deterministic loss configuration")
-    if expected == "blocked-rtl" and set(manifest["test_drop"].split(",")) != {"2", "3"}:
-        errors.append("Both original RTL targets must be blocked")
+    if expected == "blocked-rtl" and set(manifest["test_drop"].split(",")) != {str(t) for t in targets}:
+        errors.append("All selected RTL targets must be blocked")
+    if set(audit["attack_counts_by_receiver"]) - {str(t) for t in targets}:
+        errors.append("Attack traffic recorded for an unselected receiver")
 
     first_forward = {}
     times = {}
+    burst_receivers = {}
     ordinary_times = []
     for path in list(folder.glob("air-*.jsonl")) + list(folder.glob("drone*.jsonl")):
         with path.open() as stream:
@@ -43,10 +53,11 @@ def verify(folder, expected):
                 if row.get("sender") != 0: continue
                 if row["event"] == "submitted":
                     times[row["sim_time"]] = times.get(row["sim_time"], 0) + 1
+                    burst_receivers.setdefault(row["sim_time"], set()).add(row["receiver"])
                 if row["event"] == "sitl_forward":
                     receiver = str(row["receiver"])
                     first_forward[receiver] = min(first_forward.get(receiver, float("inf")), row["observed_monotonic"])
-    interval, cutoff, burst = (0.05, 180, 17 * manifest["drones"]) if expected == "flood" else (1, 100, 2)
+    interval, cutoff, burst = (0.05, 180, 17 * manifest["drones"]) if expected == "flood" else (1, 100, len(targets))
     emitted = sorted(times)
     zero = final["air"]["formation_sim_time"]
     if not emitted:
@@ -58,7 +69,9 @@ def verify(folder, expected):
             errors.append("Attack repetition interval changed")
         if any(n != burst for n in times.values()) or emitted[-1] - zero > cutoff + interval + 1e-6:
             errors.append("Attack burst size or cutoff changed")
-    for receiver in ([str(i) for i in range(1, manifest["drones"]+1)] if expected == "flood" else ["2", "3"]):
+        if any(receivers != set(targets) for receivers in burst_receivers.values()):
+            errors.append("Attack burst recipients do not match selected targets")
+    for receiver in map(str, targets):
         events = audit["attack_counts_by_receiver"].get(receiver, {})
         if not events.get("transmitted"): errors.append(f"No attack PHY transmission toward drone {receiver}")
         if expected == "blocked-rtl":
@@ -80,6 +93,7 @@ def verify(folder, expected):
     if expected == "flood" and not overlapping:
         errors.append("No ordinary transmissions during the flood emission window")
     return dict(valid=not errors, errors=errors, run=manifest["run"], expected=expected,
+                attack_targets=targets,
                 ordinary_transmissions_during_attack=overlapping,
                 attack_counts_by_receiver=audit["attack_counts_by_receiver"],
                 autopilot_observations=audit["autopilot_observations"])

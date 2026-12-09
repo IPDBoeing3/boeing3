@@ -9,6 +9,26 @@
     "follow_by": "radio",
     "formation_turns": false
   },
+  "triangle": {
+    "description": "Leader flies a triangle with 100 m sides while followers hold a V by radio",
+    "pattern": "triangle",
+    "size_m": 100,
+    "laps": 2,
+    "altitude_m": 20,
+    "speed_ms": 5,
+    "follow_by": "radio",
+    "formation_turns": false
+  },
+  "search": {
+    "description": "Drone 1 sweeps a 100 m square with north-south passes 12 m apart while the swarm follows. Use swarm.sh run search --point EAST,NORTH",
+    "pattern": "search",
+    "size_m": 100,
+    "laps": 1,
+    "altitude_m": 20,
+    "speed_ms": 5,
+    "follow_by": "radio",
+    "formation_turns": false
+  },
   "uavlnq": {
     "description": "Leader flies UAVLnQ's route (uavlnq/mission/mission-drone-1.pln); followers hold a V by radio",
     "pattern": "route",

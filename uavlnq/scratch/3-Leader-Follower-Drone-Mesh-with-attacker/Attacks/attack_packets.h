@@ -7,6 +7,6 @@ namespace swarm_attacks {
 struct Emission { uint32_t receiver; uint16_t port; std::vector<uint8_t> bytes; };
 constexpr double RTL_INTERVAL = 1.0, RTL_CUTOFF = 100.0;
 constexpr double FLOOD_INTERVAL = 0.05, FLOOD_CUTOFF = 180.0;
-std::vector<Emission> ForceRTL();
+std::vector<Emission> ForceRTL(const std::vector<uint32_t>& targets);
 std::vector<Emission> HeartbeatFlood(uint32_t drones);
 }
