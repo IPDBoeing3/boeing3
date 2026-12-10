@@ -9,6 +9,7 @@
 #   QGC_HOST        computer running QGroundControl (default host.docker.internal, i.e. your laptop)
 #   UAVLNQ_HOME     drones' start point          (default CMAC, the reference point UAVLnQ's ns-3 code uses)
 set -euo pipefail
+echo "LEGACY UAVLnQ: ZeroMQ commands bypass simulated reception; not suitable for radio-loss experiments." >&2
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PY="${UAVLNQ_PYTHON:-/opt/uavlnq-venv/bin/python}"

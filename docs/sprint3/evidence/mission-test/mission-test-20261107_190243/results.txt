@@ -1,0 +1,11 @@
+Full-mission test, 20261107_190243 UTC
+PASS  Run starts clean
+PASS  3 drones on the ground with GPS
+PASS  Ground control sees every drone on the ground (position, GPS, battery)
+PASS  Followers get into formation
+PASS  Followers hold the formation
+PASS  Ground control tracks every drone for the whole flight
+PASS  Capture: every drone is heard on the radio
+PASS  Capture: every drone's position reaches ground control
+PASS  Every drone lands
+PASS  Ground control sees every drone land

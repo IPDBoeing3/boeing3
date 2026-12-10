@@ -18,6 +18,9 @@
 #   bash network/swarm.sh logs [NAME]    follow one container's log (gcs, air, drone1, drone2, ...)
 #   bash network/swarm.sh demo           run the whole demo by itself
 #   bash network/swarm.sh down           stop everything
+#   bash network/swarm.sh attacks        list supported experiment attacks
+#   bash network/swarm.sh run MISSION --attack ForceRTL --targets 1,3 --at SECONDS
+#                                        run a managed experiment (clock starts at formation)
 #
 # The radio between the drones is UAVLnQ's ns-3 Wi-Fi mesh, running in an "air" container built from the
 # UAVLnQ image (boeing3-uavlnq). If that image hasn't been built, the drones talk directly instead.
@@ -25,6 +28,17 @@
 set -o pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
+# Host-side coordinator requires only Python's standard library and Docker CLI.
+if [[ ${1:-} == run || ${1:-} == attacks ]]; then
+    exec python3 network/experiment.py "$@"
+fi
+# Membership/start/stop are owned by the coordinator during a managed run.
+if [[ -f .swarm-managed.lock && -z ${SWARM_MANAGED:-} ]]; then
+    case "${1:-}" in
+        up|down|size|add|remove|start|fly|demo|check|link-off|link-on|land)
+            echo "A managed experiment owns this swarm. Stop its runner first." >&2; exit 1 ;;
+    esac
+fi
 FILES=(-f docker-compose.yml -f docker-compose.network.yml)
 DC=(docker compose "${FILES[@]}" --profile network)
 IMAGE="${BOEING3_BASE_IMAGE:-boeing3-base:local}"
@@ -89,7 +103,13 @@ start_air() {
     fi
     docker run -d --name boeing3-air --hostname air --label boeing3.air=1 \
         --network boeing3_net --ip "$AIR_IP" -v boeing3_runs:/data \
-        "$UAVLNQ_IMAGE" bash -c '"$UAVLNQ_SWARM_AIR_BIN" --world=/data/world --status=/data/network/air.json' \
+        -e "RADIO_RUN_ID=${RADIO_RUN_ID:-}" -e "RADIO_EXPERIMENT=${RADIO_EXPERIMENT:-}" \
+        -e "RADIO_CAPACITY=${RADIO_CAPACITY:-20}" -e "RADIO_TEST_DROP=${RADIO_TEST_DROP:-}" \
+        "$UAVLNQ_IMAGE" bash -c 'args=();
+            [[ -n "$RADIO_RUN_ID" ]] && args+=(--runId="$RADIO_RUN_ID");
+            [[ -n "$RADIO_EXPERIMENT" ]] && args+=(--experiment="$RADIO_EXPERIMENT");
+            [[ -n "$RADIO_TEST_DROP" ]] && args+=(--testDropAttackReceivers="$RADIO_TEST_DROP");
+            exec "$UAVLNQ_SWARM_AIR_BIN" --world=/data/world --status=/data/network/air.json --maxDrones="$RADIO_CAPACITY" "${args[@]}"' \
         > /dev/null || return 1
     echo "air started at $AIR_IP: UAVLnQ's ns-3 Wi-Fi mesh"
 }
@@ -136,6 +156,9 @@ if action == "start":
     if name not in missions:
         sys.exit(f"No mission called '{name}'. Choose one of: {', '.join(missions)}")
     params = dict(missions[name])
+    if params.get("pattern") == "search":
+        params["origin"] = [float(v) for v in sys.argv[3].split(",")[:2]]
+        params["participants"] = list(range(1, int(sys.argv[4]) + 1))
     if params.get("route_file"):
         # Same format as UAVLnQ's mission files: drone,east,north,up - the leader's lines are drone 1.
         try:
@@ -226,14 +249,23 @@ cmd_missions() {
 import json
 for name, m in json.load(open("/opt/network/missions.json")).items():
     print(f"  {name:12} {m.get('description', '')}")
-    print(f"  {'':12} {m['laps']} laps, {m['size_m']:.0f} m, {m['altitude_m']:.0f} m high, {m['speed_ms']:.0f} m/s")
+    size = f", {m['size_m']:.0f} m" if "size_m" in m else ""
+    print(f"  {'':12} {m['laps']} laps{size}, {m['altitude_m']:.0f} m high, {m['speed_ms']:.0f} m/s")
 PY
     echo "Fly one with: bash network/swarm.sh start NAME"
 }
 
 cmd_start() {
     local name="${1:-square}"
-    set_mission start "$name" || return 1
+    if [[ $name == search ]]; then
+        if [[ -z ${SWARM_MANAGED:-} || -z ${2:-} ]]; then
+            echo "Use: bash network/swarm.sh run search --point EAST,NORTH" >&2
+            return 1
+        fi
+        set_mission start "$name" "$(drone_home 1)" "$2" || return 1
+    else
+        set_mission start "$name" || return 1
+    fi
     echo "Mission '$name' started. Drones take off within a few seconds; follow along with: bash network/swarm.sh watch"
 }
 
@@ -404,7 +436,7 @@ case "${1:-}" in
     add)       cmd_add "${2:-}" ;;
     remove)    cmd_remove "${2:-}" ;;
     missions)  cmd_missions ;;
-    start|fly) cmd_start "${2:-square}" ;;
+    start|fly) cmd_start "${2:-square}" "${3:-}" ;;
     watch)     cmd_watch ;;
     land)      set_mission stop "land command" && echo "Landing: every drone is flying home." ;;
     status)    ids="$(running_ids)"; status --expect "${ids:-1,2,3}" ;;

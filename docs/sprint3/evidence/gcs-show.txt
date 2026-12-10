@@ -1,0 +1,53 @@
+Ground control's view of the swarm (3.1.7), Nov 5, 2026, 3 drones, ns-3 radio, mission "square".
+Printed with: docker exec boeing3-gcs-1 python3 /opt/network/gcs_monitor.py --show
+
+== On the ground, about 60 s after `RADIO=ns3 bash network/swarm.sh up 3`
+drone1 OK STABILIZE | 37.229600, -80.413900, -0.0 m up, 0.0 m/s | battery 100% 12.6 V | GPS RTK fixed, 10 sats
+drone2 OK STABILIZE | 37.229600, -80.413750, -0.0 m up, 0.0 m/s | battery 100% 12.6 V | GPS RTK fixed, 10 sats
+drone3 OK STABILIZE | 37.229600, -80.413600, -0.0 m up, 0.0 m/s | battery 100% 12.6 V | GPS RTK fixed, 10 sats
+
+== Takeoff, every 5 s after `bash network/swarm.sh start`
+drone1 OK GUIDED armed | 37.229600, -80.413900, 0.8 m up, 0.0 m/s | battery 99% 12.6 V | GPS RTK fixed, 10 sats
+drone2 OK GUIDED armed | 37.229600, -80.413750, 0.0 m up, 0.0 m/s | battery 100% 12.6 V | GPS RTK fixed, 10 sats
+drone3 OK GUIDED armed | 37.229600, -80.413600, -0.0 m up, 0.0 m/s | battery 100% 12.6 V | GPS RTK fixed, 10 sats
+
+drone1 OK GUIDED armed | 37.229600, -80.413900, 12.6 m up, 0.0 m/s | battery 98% 12.6 V | GPS RTK fixed, 10 sats
+drone2 OK GUIDED armed | 37.229600, -80.413750, 3.7 m up, 0.0 m/s | battery 99% 12.6 V | GPS RTK fixed, 10 sats
+drone3 OK GUIDED armed | 37.229600, -80.413600, 3.5 m up, 0.0 m/s | battery 99% 12.6 V | GPS RTK fixed, 10 sats
+
+drone1 OK GUIDED armed | 37.229600, -80.413900, 19.9 m up, 0.0 m/s | battery 97% 12.6 V | GPS RTK fixed, 10 sats
+drone2 OK GUIDED armed | 37.229600, -80.413750, 16.2 m up, 0.0 m/s | battery 97% 12.6 V | GPS RTK fixed, 10 sats
+drone3 OK GUIDED armed | 37.229600, -80.413600, 16.0 m up, 0.0 m/s | battery 97% 12.6 V | GPS RTK fixed, 10 sats
+
+drone1 OK GUIDED armed | 37.229600, -80.413900, 20.0 m up, 0.0 m/s | battery 95% 12.6 V | GPS RTK fixed, 10 sats
+drone2 OK FOLLOW armed | 37.229577, -80.413747, 25.1 m up, 3.7 m/s | battery 96% 12.6 V | GPS RTK fixed, 10 sats
+drone3 OK GUIDED armed | 37.229600, -80.413601, 28.3 m up, 0.0 m/s | battery 96% 12.6 V | GPS RTK fixed, 10 sats
+
+drone1 OK GUIDED armed | 37.229600, -80.413900, 20.0 m up, 0.0 m/s | battery 94% 12.6 V | GPS RTK fixed, 10 sats
+drone2 OK FOLLOW armed | 37.229464, -80.413731, 25.0 m up, 0.1 m/s | battery 95% 12.6 V | GPS RTK fixed, 10 sats
+drone3 OK FOLLOW armed | 37.229557, -80.413748, 30.0 m up, 8.1 m/s | battery 95% 12.6 V | GPS RTK fixed, 10 sats
+
+== Flying the square in formation, every 5 s
+drone1 OK GUIDED armed | 37.230111, -80.412763, 20.0 m up, 10.0 m/s | battery 85% 12.6 V | GPS RTK fixed, 10 sats
+drone2 OK FOLLOW armed | 37.230082, -80.412589, 25.0 m up, 9.8 m/s | battery 85% 12.6 V | GPS RTK fixed, 10 sats
+drone3 OK FOLLOW armed | 37.230061, -80.412929, 30.0 m up, 9.8 m/s | battery 85% 12.6 V | GPS RTK fixed, 10 sats
+
+drone1 OK GUIDED armed | 37.229665, -80.412771, 20.0 m up, 7.4 m/s | battery 83% 12.6 V | GPS RTK fixed, 10 sats
+drone2 OK FOLLOW armed | 37.229534, -80.412601, 25.0 m up, 9.3 m/s | battery 84% 12.6 V | GPS RTK fixed, 10 sats
+drone3 OK FOLLOW armed | 37.229604, -80.412939, 30.0 m up, 10.3 m/s | battery 84% 12.6 V | GPS RTK fixed, 10 sats
+
+drone1 OK GUIDED armed | 37.229589, -80.412958, 20.0 m up, 6.8 m/s | battery 82% 12.6 V | GPS RTK fixed, 10 sats
+drone2 OK FOLLOW armed | 37.229449, -80.412718, 25.0 m up, 7.3 m/s | battery 83% 12.6 V | GPS RTK fixed, 10 sats
+drone3 OK FOLLOW armed | 37.229450, -80.413062, 30.0 m up, 7.5 m/s | battery 82% 12.6 V | GPS RTK fixed, 10 sats
+
+drone1 OK GUIDED armed | 37.229597, -80.413509, 20.0 m up, 10.2 m/s | battery 81% 12.6 V | GPS RTK fixed, 10 sats
+drone2 OK FOLLOW armed | 37.229461, -80.413252, 25.0 m up, 10.2 m/s | battery 81% 12.6 V | GPS RTK fixed, 10 sats
+drone3 OK FOLLOW armed | 37.229461, -80.413602, 30.0 m up, 10.2 m/s | battery 81% 12.6 V | GPS RTK fixed, 10 sats
+
+drone1 OK GUIDED armed | 37.229607, -80.413913, 20.0 m up, 2.4 m/s | battery 79% 12.6 V | GPS RTK fixed, 10 sats
+drone2 OK FOLLOW armed | 37.229464, -80.413759, 25.0 m up, 2.6 m/s | battery 80% 12.6 V | GPS RTK fixed, 10 sats
+drone3 OK FOLLOW armed | 37.229464, -80.414107, 30.0 m up, 2.4 m/s | battery 80% 12.6 V | GPS RTK fixed, 10 sats
+
+drone1 OK GUIDED armed | 37.229931, -80.413910, 20.0 m up, 9.8 m/s | battery 78% 12.6 V | GPS RTK fixed, 10 sats
+drone2 OK FOLLOW armed | 37.229761, -80.413742, 25.0 m up, 9.9 m/s | battery 78% 12.6 V | GPS RTK fixed, 10 sats
+drone3 OK FOLLOW armed | 37.229676, -80.414087, 30.0 m up, 9.2 m/s | battery 79% 12.6 V | GPS RTK fixed, 10 sats

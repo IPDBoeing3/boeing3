@@ -1,0 +1,17 @@
+# Template for a managed experiment.
+n_drones: 3         # Number of simulated drones max 20
+
+mission:
+  name: square      # Drone mission to run
+
+attack:
+  name: ForceRTL    # Attack to execute
+  exec_at: 50       # Attack execution time 
+  targets: [2, 3]   # ForceRTL only: drones to send home (default: every follower)
+  pos:              # relative to the leader's home pos
+    relative_x: 0
+    relative_y: 0
+    relative_z: 0
+
+runtime_limit: 300   # Duration of experiment
+

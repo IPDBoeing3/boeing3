@@ -1,0 +1,11 @@
+Swarm follow test, 20261105_232842 UTC
+PASS  Run starts clean
+PASS  3 drones on the ground with GPS
+PASS  Radio mission: followers get into formation
+PASS  Radio mission: followers hold the formation
+PASS  Radio mission: followers go home when the leader's radio is cut
+PASS  Radio mission: every drone lands
+PASS  Sensor mission: followers get into formation
+PASS  Sensor mission: followers hold the formation
+PASS  Sensor mission: followers keep following with the leader's radio cut
+PASS  Sensor mission: every drone lands
